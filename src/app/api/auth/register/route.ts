@@ -1,0 +1,128 @@
+import { NextRequest, NextResponse } from "next/server";
+import bcrypt from "bcryptjs";
+import { prisma } from "@/lib/prisma";
+import { CANDIDATE_COOKIE, signCandidateToken } from "@/lib/auth";
+import { generateCandidateCode } from "@/lib/server-utils";
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const fullName = String(body.fullName || "").trim();
+    const email = String(body.email || "").trim().toLowerCase();
+    const mobile = String(body.mobile || "").replace(/\s+/g, "").trim();
+    const password = String(body.password || "");
+    const confirmPassword = String(body.confirmPassword || "");
+    const state = String(body.state || "").trim();
+    const city = String(body.city || "").trim();
+
+    if (!fullName || !email || !mobile || !password || !state || !city) {
+      return NextResponse.json(
+        { error: "All required registration fields must be filled." },
+        { status: 400 }
+      );
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return NextResponse.json(
+        { error: "Please enter a valid email address." },
+        { status: 400 }
+      );
+    }
+
+    if (!/^(\+91)?[6-9]\d{9}$/.test(mobile)) {
+      return NextResponse.json(
+        { error: "Please enter a valid 10-digit Indian mobile number." },
+        { status: 400 }
+      );
+    }
+
+    const normalizedMobile = mobile.replace(/^\+91/, "");
+
+    if (password.length < 6) {
+      return NextResponse.json(
+        { error: "Password must be at least 6 characters long." },
+        { status: 400 }
+      );
+    }
+
+    if (password !== confirmPassword) {
+      return NextResponse.json(
+        { error: "Password and Confirm Password do not match." },
+        { status: 400 }
+      );
+    }
+
+    const existing = await prisma.candidate.findFirst({
+      where: {
+        OR: [{ email }, { mobile: normalizedMobile }],
+      },
+    });
+
+    if (existing) {
+      return NextResponse.json(
+        {
+          error:
+            existing.email === email
+              ? "An account with this email address already exists."
+              : "An account with this mobile number already exists.",
+        },
+        { status: 409 }
+      );
+    }
+
+    const passwordHash = await bcrypt.hash(password, 10);
+    const candidateCode = await generateCandidateCode();
+
+    const candidate = await prisma.candidate.create({
+      data: {
+        candidateCode,
+        fullName,
+        email,
+        mobile: normalizedMobile,
+        passwordHash,
+        state,
+        city,
+      },
+      select: {
+        id: true,
+        candidateCode: true,
+        fullName: true,
+        email: true,
+        mobile: true,
+        state: true,
+        city: true,
+      },
+    });
+
+    const token = await signCandidateToken({
+      sub: candidate.id,
+      candidateCode: candidate.candidateCode,
+      email: candidate.email,
+      role: "CANDIDATE",
+    });
+
+    const res = NextResponse.json(
+      {
+        message: "Registration successful.",
+        candidate,
+      },
+      { status: 201 }
+    );
+
+    res.cookies.set(CANDIDATE_COOKIE, token, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 7,
+    });
+
+    return res;
+  } catch (error) {
+    console.error("Candidate register error:", error);
+    return NextResponse.json(
+      { error: "Unable to complete registration. Please try again." },
+      { status: 500 }
+    );
+  }
+}

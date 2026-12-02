@@ -1,0 +1,209 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model AdminUser {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         String   @default("SUPER_ADMIN")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Candidate {
+  id               String        @id @default(cuid())
+  candidateCode    String        @unique
+  fullName         String
+  email            String        @unique
+  mobile           String        @unique
+  passwordHash     String
+  state            String
+  city             String
+  isBlocked        Boolean       @default(false)
+  resetToken       String?
+  resetTokenExpiry DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  applications     Application[]
+}
+
+model JobPosition {
+  id               String            @id @default(cuid())
+  slug             String            @unique
+  title            String
+  department       String
+  locations        String
+  experience       String
+  qualification    String
+  preference       String?
+  summary          String
+  responsibilities String
+  requirements     String
+  deadline         DateTime
+  isActive         Boolean           @default(true)
+  sortOrder        Int               @default(0)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  applications     Application[]
+  examConfig       ExamConfig?
+  assignmentConfig AssignmentConfig?
+}
+
+model ExamConfig {
+  id                 String         @id @default(cuid())
+  positionId         String         @unique
+  position           JobPosition    @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  title              String
+  instructions       String
+  durationMinutes    Int            @default(30)
+  totalMarks         Int            @default(20)
+  randomizeQuestions Boolean        @default(false)
+  isActive           Boolean        @default(true)
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  questions          ExamQuestion[]
+  attempts           ExamAttempt[]
+}
+
+model ExamQuestion {
+  id            String       @id @default(cuid())
+  examConfigId  String
+  examConfig    ExamConfig   @relation(fields: [examConfigId], references: [id], onDelete: Cascade)
+  part          String
+  questionText  String
+  optionsJson   String?
+  correctOption Int?
+  sampleAnswer  String?
+  marks         Int
+  sortOrder     Int          @default(0)
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  answers       ExamAnswer[]
+}
+
+model AssignmentConfig {
+  id              String                 @id @default(cuid())
+  positionId      String                 @unique
+  position        JobPosition            @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  title           String
+  instructions    String
+  rubricJson      String
+  acceptedFormats String                 @default("PDF,DOC,DOCX,ZIP,JPG,PNG")
+  maxFileSizeMb   Int                    @default(15)
+  maxMarks        Int                    @default(20)
+  deadline        DateTime
+  isPublished     Boolean                @default(true)
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+  submissions     AssignmentSubmission[]
+}
+
+model Application {
+  id                   String                @id @default(cuid())
+  applicationNumber    String                @unique
+  candidateId          String
+  candidate            Candidate             @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  positionId           String
+  position             JobPosition           @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  fullName             String
+  email                String
+  mobile               String
+  dateOfBirth          String
+  gender               String?
+  currentAddress       String
+  state                String
+  city                 String
+  highestQualification String
+  university           String
+  passingYear          String
+  workExperience       String
+  currentCompany       String?
+  expectedSalary       String
+  noticePeriod         String
+  resumePath           String
+  resumeName           String
+  photoPath            String?
+  declarationAccepted  Boolean               @default(true)
+  privacyAccepted      Boolean               @default(true)
+  status               String                @default("Application Submitted")
+  hrRemarks            String?
+  examScore            Float?
+  assignmentScore      Float?
+  totalScore           Float?
+  percentage           Float?
+  examinerRemarks      String?
+  resultsPublished     Boolean               @default(false)
+  resultsPublishedAt   DateTime?
+  submittedAt          DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  examAttempt          ExamAttempt?
+  assignmentSubmission AssignmentSubmission?
+
+  @@unique([candidateId, positionId])
+}
+
+model ExamAttempt {
+  id                String       @id @default(cuid())
+  applicationId     String       @unique
+  application       Application  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  examConfigId      String
+  examConfig        ExamConfig   @relation(fields: [examConfigId], references: [id], onDelete: Cascade)
+  status            String       @default("IN_PROGRESS")
+  questionOrderJson String
+  startedAt         DateTime     @default(now())
+  expiresAt         DateTime
+  submittedAt       DateTime?
+  mcqScore          Float        @default(0)
+  shortScore        Float?
+  practicalScore    Float?
+  totalScore        Float?
+  examinerNotes     String?
+  resetCount        Int          @default(0)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  answers           ExamAnswer[]
+}
+
+model ExamAnswer {
+  id              String       @id @default(cuid())
+  attemptId       String
+  attempt         ExamAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  questionId      String
+  question        ExamQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  selectedOption  Int?
+  textAnswer      String?
+  marksAwarded    Float?
+  examinerComment String?
+  markedForReview Boolean      @default(false)
+  updatedAt       DateTime     @updatedAt
+
+  @@unique([attemptId, questionId])
+}
+
+model AssignmentSubmission {
+  id                         String           @id @default(cuid())
+  applicationId              String           @unique
+  application                Application      @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  assignmentConfigId         String
+  assignmentConfig           AssignmentConfig @relation(fields: [assignmentConfigId], references: [id], onDelete: Cascade)
+  filePath                   String
+  fileName                   String
+  fileSize                   Int
+  mimeType                   String
+  candidateNotes             String?
+  submittedAt                DateTime         @default(now())
+  updatedAt                  DateTime         @updatedAt
+  allowResubmitAfterDeadline Boolean          @default(false)
+  rubricScoresJson           String?
+  totalScore                 Float?
+  examinerRemarks            String?
+  evaluatedAt                DateTime?
+}
