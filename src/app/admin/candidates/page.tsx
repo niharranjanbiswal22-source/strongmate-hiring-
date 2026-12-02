@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, Suspense } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AdminShell } from "@/components/AdminShell";
 import {
   APPLICATION_STATUSES,
@@ -87,13 +87,14 @@ interface JobMini {
   title: string;
 }
 
-export default function AdminCandidatesPage() {
+function AdminCandidatesContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [candidates, setCandidates] = useState<CandidateRow[]>([]);
   const [jobs, setJobs] = useState<JobMini[]>([]);
 
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => searchParams.get("search") || "");
   const [positionId, setPositionId] = useState("");
   const [location, setLocation] = useState("");
   const [status, setStatus] = useState("");
@@ -811,5 +812,21 @@ export default function AdminCandidatesPage() {
         </div>
       )}
     </AdminShell>
+  );
+}
+
+export default function AdminCandidatesPage() {
+  return (
+    <Suspense
+      fallback={
+        <AdminShell>
+          <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-sm text-slate-500">
+            Loading candidate directory...
+          </div>
+        </AdminShell>
+      }
+    >
+      <AdminCandidatesContent />
+    </Suspense>
   );
 }

@@ -14,10 +14,13 @@ import {
   Award,
   MessageSquare,
   Plus,
-  ArrowRight,
-  Clock,
+  Search,
   CheckCircle2,
   Lock,
+  Building2,
+  KeyRound,
+  ChevronRight,
+  Sparkles,
 } from "lucide-react";
 
 interface CandidateProfile {
@@ -80,6 +83,7 @@ export default function CandidateDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [candidate, setCandidate] = useState<CandidateProfile | null>(null);
   const [applications, setApplications] = useState<DashboardApplication[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     fetch("/api/applications", { cache: "no-store" })
@@ -95,323 +99,395 @@ export default function CandidateDashboardPage() {
       .finally(() => setLoading(false));
   }, [router]);
 
+  const firstName = candidate?.fullName?.split(" ")[0] || "Candidate";
+  const latestApp = applications[0] || null;
+  const completedSteps = latestApp
+    ? 1 +
+      (latestApp.examAttempt?.status === "SUBMITTED" ? 1 : 0) +
+      (latestApp.assignmentSubmission ? 1 : 0)
+    : 0;
+  const progressPct = Math.round((completedSteps / 3) * 100);
+
+  const filteredApps = applications.filter((a) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      a.position.title.toLowerCase().includes(q) ||
+      a.applicationNumber.toLowerCase().includes(q) ||
+      a.status.toLowerCase().includes(q)
+    );
+  });
+
+  const quickTools = [
+    {
+      label: "Apply Role",
+      href: "/apply",
+      icon: Plus,
+      bg: "bg-[#E31828]",
+    },
+    {
+      label: "Online Exam",
+      href: latestApp ? `/exam/${latestApp.id}` : "/apply",
+      icon: ClipboardCheck,
+      bg: "bg-indigo-500",
+    },
+    {
+      label: "Assignment",
+      href: latestApp ? `/assignment/${latestApp.id}` : "/apply",
+      icon: FileText,
+      bg: "bg-sky-500",
+    },
+    {
+      label: "Open Roles",
+      href: "/careers",
+      icon: Briefcase,
+      bg: "bg-emerald-500",
+    },
+    {
+      label: "Results",
+      href: "#applications-list",
+      icon: Award,
+      bg: "bg-amber-500",
+    },
+    {
+      label: "About Co.",
+      href: "/about",
+      icon: Building2,
+      bg: "bg-violet-500",
+    },
+    {
+      label: "Reset Pass",
+      href: "/forgot-password",
+      icon: KeyRound,
+      bg: "bg-rose-500",
+    },
+    {
+      label: "HR Help",
+      href: "/#contact",
+      icon: Sparkles,
+      bg: "bg-[#101827]",
+    },
+  ];
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4F6F9]">
+    <div className="min-h-screen flex flex-col bg-[#F4F7FC]">
       <Navbar />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
         {loading ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-sm text-slate-500">
-            Loading your Candidate Dashboard...
+          <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-sm text-slate-500">
+            Loading Candidate Workspace...
           </div>
         ) : !candidate ? null : (
           <>
-            {/* Top Candidate Profile Card */}
-            <section className="bg-[#101827] text-white rounded-2xl p-6 sm:p-8 shadow-sm">
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                <div className="flex items-start gap-4">
-                  <div className="w-14 h-14 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
-                    <User className="w-7 h-7 text-[#E31828]" />
+            {/* Screen 4 Top Greeting + Right Count Pill */}
+            <div className="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-7 shadow-xs space-y-5">
+              <div className="flex items-start justify-between gap-4">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-12 h-12 rounded-full bg-[#101827] text-white flex items-center justify-center shrink-0 shadow-xs">
+                    <User className="w-6 h-6 text-[#E31828]" />
                   </div>
                   <div>
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="px-3 py-1 rounded-lg bg-[#E31828] text-white font-mono text-xs font-bold">
-                        {candidate.candidateCode}
-                      </span>
-                      <span className="text-xs text-slate-300">
-                        {candidate.city}, {candidate.state}
-                      </span>
-                    </div>
-                    <h1 className="text-2xl sm:text-3xl font-extrabold mt-2">
-                      {candidate.fullName}
-                    </h1>
-                    <p className="text-sm text-slate-300 mt-1">
-                      {candidate.email} &bull; +91 {candidate.mobile}
+                    <p className="text-xs font-medium text-slate-500">
+                      Welcome back, {firstName}
                     </p>
+                    <h1 className="text-lg sm:text-2xl font-extrabold text-[#101827] tracking-tight">
+                      Your Applications. Your Progress.
+                    </h1>
+                  </div>
+                </div>
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#F4F6FA] border border-slate-200 text-xs font-bold text-[#101827] shrink-0">
+                  <FileText className="w-3.5 h-3.5 text-[#E31828]" />
+                  Apps ({applications.length})
+                </span>
+              </div>
+
+              {/* Screen 4 Search Pill */}
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-4 top-3.5" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search applications, position title, or status..."
+                  className="w-full pl-11 pr-4 py-3 rounded-full bg-[#F4F6FA] border border-slate-200/80 text-sm text-[#101827] focus:outline-none focus:bg-white focus:border-[#E31828]"
+                />
+              </div>
+
+              {/* Screen 4 Signature Gradient/Navy Hero Card */}
+              <div className="rounded-3xl bg-gradient-to-br from-[#101827] via-[#172338] to-[#1e293b] text-white p-6 shadow-lg space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center">
+                      <Award className="w-5 h-5 text-[#E31828]" />
+                    </div>
+                    <div>
+                      <p className="text-base font-extrabold tracking-tight">
+                        {candidate.fullName}
+                      </p>
+                      <p className="text-xs text-slate-300">
+                        {candidate.city}, {candidate.state} &bull; +91{" "}
+                        {candidate.mobile}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="px-3.5 py-1.5 rounded-full bg-white/15 border border-white/15 font-mono text-xs font-bold">
+                    {candidate.candidateCode}
+                  </span>
+                </div>
+
+                {/* Progress Bar */}
+                <div className="space-y-1.5">
+                  <div className="h-2 rounded-full bg-white/15 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#E31828] transition-all"
+                      style={{ width: `${Math.max(progressPct, 10)}%` }}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-slate-300">
+                    <span>
+                      {latestApp
+                        ? `Latest: ${latestApp.position.title}`
+                        : "No active application yet"}
+                    </span>
+                    <span>
+                      {completedSteps}/3 Stages Done ({progressPct}%)
+                    </span>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
+                {/* 3 Glass Pill Buttons */}
+                <div className="grid grid-cols-3 gap-2.5">
+                  <Link
+                    href="/apply"
+                    className="py-2.5 px-3 rounded-xl bg-white/15 hover:bg-white/25 text-center text-xs font-bold transition-colors"
+                  >
+                    + Apply Role
+                  </Link>
+                  <Link
+                    href={latestApp ? `/exam/${latestApp.id}` : "/careers"}
+                    className="py-2.5 px-3 rounded-xl bg-white/15 hover:bg-white/25 text-center text-xs font-bold transition-colors"
+                  >
+                    {latestApp ? "Online Exam" : "Open Roles"}
+                  </Link>
+                  <Link
+                    href={latestApp ? `/assignment/${latestApp.id}` : "/about"}
+                    className="py-2.5 px-3 rounded-xl bg-[#E31828] hover:bg-[#c81422] text-center text-xs font-bold transition-colors shadow-xs"
+                  >
+                    {latestApp ? "Assignment" : "About Co."}
+                  </Link>
+                </div>
+              </div>
+
+              {/* Screen 4 Squircle Quick Tools Grid */}
+              <div className="space-y-3 pt-1">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-extrabold text-[#101827]">
+                    Candidate Tools
+                  </h2>
                   <Link
                     href="/careers"
-                    className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-semibold transition-colors"
+                    className="text-xs font-bold text-[#E31828] hover:underline"
                   >
-                    Browse Vacancies
-                  </Link>
-                  <Link
-                    href="/apply"
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#E31828] hover:bg-[#c81422] text-white text-sm font-semibold transition-colors"
-                  >
-                    <Plus className="w-4 h-4" />
-                    Apply for Position
+                    Explore all positions
                   </Link>
                 </div>
-              </div>
-            </section>
 
-            {/* Applications List */}
-            <section className="space-y-5">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xl font-extrabold text-[#101827]">
-                  My Applications &amp; Assessments ({applications.length})
+                <div className="grid grid-cols-4 gap-3 sm:gap-4">
+                  {quickTools.map((tool) => {
+                    const Icon = tool.icon;
+                    return (
+                      <Link
+                        key={tool.label}
+                        href={tool.href}
+                        className="flex flex-col items-center gap-2 p-3 rounded-2xl bg-[#F8FAFC] hover:bg-white border border-slate-200/70 hover:shadow-md transition-all text-center group"
+                      >
+                        <div
+                          className={`w-11 h-11 rounded-2xl ${tool.bg} text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform`}
+                        >
+                          <Icon className="w-5 h-5" />
+                        </div>
+                        <span className="text-[11px] font-semibold text-[#101827] leading-tight">
+                          {tool.label}
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Screen 1 Stacked Applications Cards */}
+            <section id="applications-list" className="space-y-4">
+              <div className="flex items-center justify-between px-1">
+                <h2 className="text-base sm:text-lg font-extrabold text-[#101827]">
+                  My Applications &amp; Assessments ({filteredApps.length})
                 </h2>
+                <Link
+                  href="/apply"
+                  className="text-xs font-bold text-[#E31828] hover:underline"
+                >
+                  + New Application
+                </Link>
               </div>
 
-              {applications.length === 0 ? (
-                <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-4">
-                  <Briefcase className="w-10 h-10 text-slate-400 mx-auto" />
-                  <div>
-                    <h3 className="text-lg font-bold text-[#101827]">
-                      No Job Applications Submitted Yet
-                    </h3>
-                    <p className="text-sm text-slate-600 mt-1">
-                      Explore open roles at Strongmate Chemicals and submit your
-                      first application.
-                    </p>
-                  </div>
+              {filteredApps.length === 0 ? (
+                <div className="bg-white rounded-3xl border border-slate-200/80 p-10 text-center space-y-3 shadow-xs">
+                  <p className="text-sm font-bold text-[#101827]">
+                    No applications found
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    Submit your first job application to unlock the 20-mark
+                    Reasoning Exam and 20-mark Practical Assignment.
+                  </p>
                   <Link
                     href="/apply"
-                    className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#E31828] text-white text-sm font-semibold"
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#E31828] text-white text-xs font-bold"
                   >
-                    Apply Now <ArrowRight className="w-4 h-4" />
+                    Apply Now
                   </Link>
                 </div>
               ) : (
-                <div className="space-y-6">
-                  {applications.map((app) => {
+                <div className="space-y-4">
+                  {filteredApps.map((app) => {
                     const examDone = app.examAttempt?.status === "SUBMITTED";
-                    const examInProgress =
-                      app.examAttempt?.status === "IN_PROGRESS";
                     const assignmentDone = Boolean(app.assignmentSubmission);
 
                     return (
                       <div
                         key={app.id}
-                        className="bg-white rounded-2xl border border-slate-200 p-6 sm:p-7 shadow-xs space-y-6"
+                        className="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-4"
                       >
-                        {/* Application Header */}
-                        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-100">
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2.5">
-                              <span className="font-mono text-xs font-bold px-2.5 py-1 rounded bg-slate-100 text-[#101827]">
-                                {app.applicationNumber}
-                              </span>
-                              <span
-                                className={`text-xs font-bold px-3 py-1 rounded-full border ${getStatusBadgeStyle(
-                                  app.status
-                                )}`}
-                              >
-                                {app.status}
-                              </span>
+                        {/* Top Application Card Row (Screen 1 style) */}
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+                          <div className="flex items-center gap-3.5">
+                            <div className="w-11 h-11 rounded-full bg-[#E31828] text-white flex items-center justify-center shrink-0">
+                              <Briefcase className="w-5 h-5" />
                             </div>
-                            <h3 className="text-xl font-extrabold text-[#101827] mt-2">
-                              {app.position.title}
-                            </h3>
-                            <p className="text-xs text-slate-500 mt-1">
-                              {app.position.locations} &bull; Submitted on{" "}
-                              {formatDateTime(app.submittedAt)}
-                            </p>
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-[#101827]">
+                                  {app.applicationNumber}
+                                </span>
+                                <span
+                                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${getStatusBadgeStyle(
+                                    app.status
+                                  )}`}
+                                >
+                                  {app.status}
+                                </span>
+                              </div>
+                              <h3 className="text-base sm:text-lg font-extrabold text-[#101827] mt-1">
+                                {app.position.title}
+                              </h3>
+                              <p className="text-xs text-slate-500">
+                                {app.position.locations} &bull; Applied{" "}
+                                {formatDateTime(app.submittedAt)}
+                              </p>
+                            </div>
                           </div>
 
-                          {/* Published Result Summary Pill */}
                           {app.resultsPublished ? (
-                            <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 text-right">
-                              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-                                Official Result Published
+                            <div className="px-4 py-2 rounded-2xl bg-emerald-50 border border-emerald-200 text-right shrink-0">
+                              <p className="text-[10px] font-bold uppercase text-emerald-700">
+                                Published Score
                               </p>
-                              <p className="text-xl font-extrabold text-[#101827]">
-                                {app.totalScore ?? 0} / 40{" "}
-                                <span className="text-sm font-bold text-emerald-700">
-                                  ({app.percentage?.toFixed(1) ?? "0.0"}%)
+                              <p className="text-lg font-extrabold text-[#101827]">
+                                {app.totalScore ?? 0}/40{" "}
+                                <span className="text-xs text-emerald-700">
+                                  ({app.percentage?.toFixed(1)}%)
                                 </span>
                               </p>
                             </div>
                           ) : (
-                            <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-left md:text-right">
-                              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center md:justify-end gap-1">
-                                <Lock className="w-3.5 h-3.5" /> Results Pending
-                              </p>
-                              <p className="text-xs text-slate-600 mt-0.5">
-                                Marks appear once released by HR/Admin
-                              </p>
-                            </div>
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#F4F6FA] border border-slate-200 text-[11px] font-semibold text-slate-600 shrink-0">
+                              <Lock className="w-3.5 h-3.5" /> Results Pending
+                            </span>
                           )}
                         </div>
 
-                        {/* Exam + Assignment + Results Grid */}
-                        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                          {/* Stage 1: Online Exam */}
-                          <div className="p-5 rounded-xl bg-[#F4F6F9] border border-slate-200 flex flex-col justify-between gap-4">
-                            <div>
-                              <div className="flex items-center justify-between">
-                                <span className="text-xs font-bold uppercase tracking-wider text-[#E31828] flex items-center gap-1.5">
-                                  <ClipboardCheck className="w-4 h-4" />
-                                  Online Examination
-                                </span>
-                                <span className="text-xs font-bold text-[#101827]">
-                                  {app.position.examConfig?.totalMarks ?? 20}{" "}
-                                  Marks
-                                </span>
+                        {/* Stacked Action List Items (Exact Screen 1 Card Style) */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          <Link
+                            href={`/exam/${app.id}`}
+                            className="p-4 rounded-2xl bg-[#F8FAFC] hover:bg-white border border-slate-200/80 hover:shadow-md transition-all flex items-center justify-between gap-3"
+                          >
+                            <div className="flex items-center gap-3.5">
+                              <div className="w-10 h-10 rounded-full bg-indigo-500 text-white flex items-center justify-center shrink-0">
+                                <ClipboardCheck className="w-5 h-5" />
                               </div>
-                              <p className="text-sm font-bold text-[#101827] mt-2">
-                                {examDone
-                                  ? "Completed & Submitted"
-                                  : examInProgress
-                                  ? "In Progress (Timer Active)"
-                                  : "Pending Attempt"}
-                              </p>
-                              <p className="text-xs text-slate-600 mt-1">
-                                {examDone
-                                  ? `Submitted on ${formatDateTime(
-                                      app.examAttempt?.submittedAt
-                                    )}`
-                                  : `Duration: ${
-                                      app.position.examConfig
-                                        ?.durationMinutes ?? 30
-                                    } minutes`}
-                              </p>
-                              {app.resultsPublished && (
-                                <p className="text-sm font-extrabold text-[#101827] mt-3">
-                                  Score: {app.examScore ?? 0} / 20
+                              <div>
+                                <p className="text-sm font-bold text-[#101827]">
+                                  Online Reasoning Exam (20 Marks)
                                 </p>
-                              )}
-                            </div>
-
-                            <Link
-                              href={`/exam/${app.id}`}
-                              className={`w-full text-center py-2.5 px-4 rounded-xl text-xs font-bold transition-colors ${
-                                examDone
-                                  ? "bg-white border border-slate-300 text-[#101827] hover:bg-slate-50"
-                                  : "bg-[#E31828] hover:bg-[#c81422] text-white"
-                              }`}
-                            >
-                              {examDone
-                                ? "View Exam Status"
-                                : examInProgress
-                                ? "Resume Online Exam"
-                                : "Start Online Exam"}
-                            </Link>
-                          </div>
-
-                          {/* Stage 2: Practical Assignment */}
-                          <div className="p-5 rounded-xl bg-[#F4F6F9] border border-slate-200 flex flex-col justify-between gap-4">
-                            <div>
-                              <div className="flex items-center justify-between">
-                                <span className="text-xs font-bold uppercase tracking-wider text-[#101827] flex items-center gap-1.5">
-                                  <FileText className="w-4 h-4 text-[#E31828]" />
-                                  Practical Assignment
-                                </span>
-                                <span className="text-xs font-bold text-[#101827]">
-                                  {app.position.assignmentConfig?.maxMarks ??
-                                    20}{" "}
-                                  Marks
-                                </span>
-                              </div>
-                              <p className="text-sm font-bold text-[#101827] mt-2">
-                                {assignmentDone
-                                  ? "Assignment Submitted"
-                                  : "Pending Submission"}
-                              </p>
-                              <p className="text-xs text-slate-600 mt-1">
-                                {assignmentDone
-                                  ? `File: ${app.assignmentSubmission?.fileName}`
-                                  : `Deadline: ${formatDate(
-                                      app.position.assignmentConfig?.deadline
-                                    )}`}
-                              </p>
-                              {app.resultsPublished && (
-                                <p className="text-sm font-extrabold text-[#101827] mt-3">
-                                  Score: {app.assignmentScore ?? 0} / 20
+                                <p className="text-xs text-slate-500">
+                                  {examDone
+                                    ? app.resultsPublished
+                                      ? `Completed • Score: ${app.examScore ?? 0}/20`
+                                      : "Completed & Submitted"
+                                    : `${app.position.examConfig?.durationMinutes ?? 30} mins • Tap to start`}
                                 </p>
-                              )}
+                              </div>
                             </div>
+                            <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                          </Link>
 
-                            <Link
-                              href={`/assignment/${app.id}`}
-                              className={`w-full text-center py-2.5 px-4 rounded-xl text-xs font-bold transition-colors ${
-                                assignmentDone
-                                  ? "bg-white border border-slate-300 text-[#101827] hover:bg-slate-50"
-                                  : "bg-[#101827] hover:bg-[#1e293b] text-white"
-                              }`}
-                            >
-                              {assignmentDone
-                                ? "View / Manage Submission"
-                                : "Open & Upload Assignment"}
-                            </Link>
-                          </div>
-
-                          {/* Stage 3: Marks & HR Updates */}
-                          <div className="p-5 rounded-xl bg-white border border-slate-200 flex flex-col justify-between gap-3">
-                            <div>
-                              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                                <Award className="w-4 h-4 text-[#E31828]" />
-                                Results &amp; HR Updates
-                              </span>
-
-                              {app.resultsPublished ? (
-                                <div className="mt-3 space-y-1.5 text-sm">
-                                  <div className="flex justify-between">
-                                    <span className="text-slate-600">
-                                      Online Exam:
-                                    </span>
-                                    <span className="font-bold text-[#101827]">
-                                      {app.examScore ?? 0} / 20
-                                    </span>
-                                  </div>
-                                  <div className="flex justify-between">
-                                    <span className="text-slate-600">
-                                      Practical Assignment:
-                                    </span>
-                                    <span className="font-bold text-[#101827]">
-                                      {app.assignmentScore ?? 0} / 20
-                                    </span>
-                                  </div>
-                                  <div className="flex justify-between pt-1.5 border-t border-slate-100">
-                                    <span className="font-bold text-[#101827]">
-                                      Total ({app.percentage?.toFixed(1)}%):
-                                    </span>
-                                    <span className="font-extrabold text-[#E31828]">
-                                      {app.totalScore ?? 0} / 40
-                                    </span>
-                                  </div>
-                                </div>
-                              ) : (
-                                <div className="mt-3 flex items-start gap-2 text-xs text-slate-600">
-                                  <Clock className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-                                  <span>
-                                    Your examination and assignment marks will
-                                    be displayed here once evaluated and
-                                    published by HR.
-                                  </span>
-                                </div>
-                              )}
-                            </div>
-
-                            {(app.hrRemarks || (app.resultsPublished && app.examinerRemarks)) && (
-                              <div className="p-3 rounded-lg bg-[#F4F6F9] border border-slate-200 text-xs space-y-1">
-                                <p className="font-bold text-[#101827] flex items-center gap-1">
-                                  <MessageSquare className="w-3.5 h-3.5 text-[#E31828]" />
-                                  HR / Examiner Note:
+                          <Link
+                            href={`/assignment/${app.id}`}
+                            className="p-4 rounded-2xl bg-[#F8FAFC] hover:bg-white border border-slate-200/80 hover:shadow-md transition-all flex items-center justify-between gap-3"
+                          >
+                            <div className="flex items-center gap-3.5">
+                              <div className="w-10 h-10 rounded-full bg-sky-500 text-white flex items-center justify-center shrink-0">
+                                <FileText className="w-5 h-5" />
+                              </div>
+                              <div>
+                                <p className="text-sm font-bold text-[#101827]">
+                                  Practical Assignment (20 Marks)
                                 </p>
-                                {app.hrRemarks && (
-                                  <p className="text-slate-700">{app.hrRemarks}</p>
-                                )}
-                                {app.resultsPublished && app.examinerRemarks && (
-                                  <p className="text-slate-600 italic">
-                                    {app.examinerRemarks}
-                                  </p>
-                                )}
+                                <p className="text-xs text-slate-500">
+                                  {assignmentDone
+                                    ? app.resultsPublished
+                                      ? `Submitted • Score: ${app.assignmentScore ?? 0}/20`
+                                      : `Uploaded: ${app.assignmentSubmission?.fileName}`
+                                    : `Due ${formatDate(app.position.assignmentConfig?.deadline)} • Tap to upload`}
+                                </p>
                               </div>
-                            )}
-
-                            {!app.hrRemarks && !app.resultsPublished && (
-                              <div className="flex items-center gap-1.5 text-xs text-emerald-700 font-medium">
-                                <CheckCircle2 className="w-3.5 h-3.5" />
-                                Application active in recruitment pipeline
-                              </div>
-                            )}
-                          </div>
+                            </div>
+                            <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                          </Link>
                         </div>
+
+                        {/* HR Remarks / Result Details if available */}
+                        {(app.hrRemarks || app.resultsPublished) && (
+                          <div className="p-4 rounded-2xl bg-[#F4F6FA] border border-slate-200/80 text-xs space-y-1.5">
+                            {app.resultsPublished && (
+                              <div className="flex flex-wrap items-center gap-4 font-bold text-[#101827]">
+                                <span className="inline-flex items-center gap-1 text-emerald-700">
+                                  <CheckCircle2 className="w-4 h-4" />
+                                  Exam: {app.examScore ?? 0}/20
+                                </span>
+                                <span>
+                                  Assignment: {app.assignmentScore ?? 0}/20
+                                </span>
+                                <span className="text-[#E31828]">
+                                  Total: {app.totalScore ?? 0}/40 (
+                                  {app.percentage?.toFixed(1)}%)
+                                </span>
+                              </div>
+                            )}
+                            {app.hrRemarks && (
+                              <p className="text-slate-700 flex items-center gap-1.5">
+                                <MessageSquare className="w-3.5 h-3.5 text-[#E31828] shrink-0" />
+                                <strong>HR Update:</strong> {app.hrRemarks}
+                              </p>
+                            )}
+                            {app.resultsPublished && app.examinerRemarks && (
+                              <p className="text-slate-600 italic">
+                                Examiner Note: {app.examinerRemarks}
+                              </p>
+                            )}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
