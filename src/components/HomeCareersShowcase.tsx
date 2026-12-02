@@ -8,6 +8,7 @@ import {
   TrendingUp,
   Briefcase,
   Code2,
+  UserCheck,
   CheckCircle2,
   MapPin,
   Clock,
@@ -36,6 +37,7 @@ const FILTER_TABS = [
   { key: "SUPPORT", label: "Customer Support" },
   { key: "SALES", label: "Field Sales" },
   { key: "BDO", label: "Business Dev" },
+  { key: "HR", label: "Human Resources" },
   { key: "TECH", label: "Technology" },
 ];
 
@@ -64,6 +66,15 @@ function getJobMeta(slug: string) {
       badge: "NORTH-EAST",
       image: "/images/hero-engineering.jpg",
       icon: Briefcase,
+      accent: "bg-[#E31828]",
+    };
+  }
+  if (slug.includes("hr-") || slug.includes("human-resources")) {
+    return {
+      filter: "HR",
+      badge: "HR & TALENT",
+      image: "/images/hero-engineering.jpg",
+      icon: UserCheck,
       accent: "bg-[#E31828]",
     };
   }

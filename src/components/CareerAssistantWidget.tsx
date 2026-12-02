@@ -11,11 +11,11 @@ const QUICK_QA = [
   },
   {
     q: "What is the exam & assignment pattern?",
-    a: "Each position has a 30-minute Online Exam worth 20 marks (10 MCQs × 1m + 2 Short Answers × 3m + 1 Practical × 4m) plus a separate 20-mark Practical Assignment (40 marks total).",
+    a: "Each position has a 30-minute Online Reasoning Exam with 20 position-specific MCQs (1 mark each = 20 marks) plus a separate 20-mark Practical Assignment (40 marks total).",
   },
   {
     q: "Which positions are open right now?",
-    a: "We are hiring for Telecaller (Balasore), Sales Officer (Pan-India locations), Business Development Officer (Guwahati, Assam), and Software Developer.",
+    a: "We are hiring for Telecaller (Balasore), Sales Officer (Pan-India locations), Business Development Officer (Guwahati, Assam), Software Developer, and HR Executive (Bhubaneswar / Balasore).",
   },
 ];
 

@@ -364,16 +364,10 @@ export default function ExamPage() {
               <p>{data.exam.instructions}</p>
               <ul className="list-disc pl-5 space-y-1.5 text-xs text-slate-600">
                 <li>
-                  <strong>Part A:</strong> 10 Multiple Choice Questions (1 mark
-                  each = 10 marks) — automatically graded.
+                  <strong>Total Questions:</strong> {data.exam.questionCount ?? 20} Questions ({data.exam.totalMarks} Marks total).
                 </li>
                 <li>
-                  <strong>Part B:</strong> 2 Short Answer Questions (3 marks each
-                  = 6 marks) — evaluated by examiner.
-                </li>
-                <li>
-                  <strong>Part C:</strong> 1 Practical / Situational Question (4
-                  marks) — evaluated by examiner.
+                  Multiple choice questions are automatically evaluated; any subjective questions are evaluated by HR/examiners.
                 </li>
                 <li>
                   You can attempt this examination <strong>only once</strong>{" "}
@@ -436,27 +430,32 @@ export default function ExamPage() {
                 </p>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1 text-sm">
                   <div>
-                    <p className="text-xs text-slate-600">Part A (MCQ)</p>
+                    <p className="text-xs text-slate-600">MCQs Auto-Graded</p>
                     <p className="font-bold text-[#101827]">
-                      {data.attempt?.mcqScore ?? 0} / 10
+                      {data.attempt?.mcqScore ?? 0} /{" "}
+                      {(data.questions || []).filter((q) => q.part === "PART_A_MCQ").reduce((s, q) => s + q.marks, 0) || data.exam.totalMarks}
                     </p>
                   </div>
-                  <div>
-                    <p className="text-xs text-slate-600">Part B (Short)</p>
-                    <p className="font-bold text-[#101827]">
-                      {data.attempt?.shortScore ?? 0} / 6
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-slate-600">Part C (Practical)</p>
-                    <p className="font-bold text-[#101827]">
-                      {data.attempt?.practicalScore ?? 0} / 4
-                    </p>
-                  </div>
+                  {(data.questions || []).some((q) => q.part === "PART_B_SHORT") && (
+                    <div>
+                      <p className="text-xs text-slate-600">Part B (Short)</p>
+                      <p className="font-bold text-[#101827]">
+                        {data.attempt?.shortScore ?? 0} / 6
+                      </p>
+                    </div>
+                  )}
+                  {(data.questions || []).some((q) => q.part === "PART_C_PRACTICAL") && (
+                    <div>
+                      <p className="text-xs text-slate-600">Part C (Practical)</p>
+                      <p className="font-bold text-[#101827]">
+                        {data.attempt?.practicalScore ?? 0} / 4
+                      </p>
+                    </div>
+                  )}
                   <div>
                     <p className="text-xs text-slate-600">Total Exam</p>
                     <p className="font-extrabold text-[#E31828]">
-                      {data.attempt?.totalScore ?? 0} / 20
+                      {data.attempt?.totalScore ?? data.attempt?.mcqScore ?? 0} / {data.exam.totalMarks}
                     </p>
                   </div>
                 </div>

@@ -321,9 +321,11 @@ export default function AdminEvaluationPage() {
                     1. Online Examination Evaluation (20 Marks)
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Part A MCQs are auto-evaluated ({mcqScore}/10). Evaluate
-                    Part B Short Answers (6 marks) and Part C Practical (4
-                    marks) below.
+                    MCQs are auto-evaluated ({mcqScore}/
+                    {mcqQuestions.reduce((s, q) => s + q.marks, 0)}).
+                    {shortQuestions.length + practicalQuestions.length > 0
+                      ? " Evaluate subjective responses below."
+                      : " All 20 exam questions are auto-graded MCQs."}
                   </p>
                 </div>
                 <span className="text-sm font-extrabold text-[#E31828]">

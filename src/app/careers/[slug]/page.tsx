@@ -28,7 +28,11 @@ export default async function CareerDetailPage({
   const job = await prisma.jobPosition.findUnique({
     where: { slug },
     include: {
-      examConfig: true,
+      examConfig: {
+        include: {
+          questions: { where: { isActive: true }, select: { part: true, marks: true } },
+        },
+      },
       assignmentConfig: true,
     },
   });
@@ -150,9 +154,34 @@ export default async function CareerDetailPage({
               <strong>{job.examConfig?.durationMinutes ?? 30} minutes</strong>
             </p>
             <ul className="text-xs text-slate-600 space-y-1.5 list-disc pl-4">
-              <li>Part A: 10 Multiple Choice Questions (10 marks)</li>
-              <li>Part B: 2 Short Answer Questions (6 marks)</li>
-              <li>Part C: 1 Practical / Situational Question (4 marks)</li>
+              {(() => {
+                const qs = job.examConfig?.questions || [];
+                const partA = qs.filter((q) => q.part === "PART_A_MCQ");
+                const partB = qs.filter((q) => q.part === "PART_B_SHORT");
+                const partC = qs.filter((q) => q.part === "PART_C_PRACTICAL");
+                return (
+                  <>
+                    {partA.length > 0 && (
+                      <li>
+                        Part A: {partA.length} Reasoning &amp; Aptitude MCQs (
+                        {partA.reduce((s, q) => s + q.marks, 0)} marks)
+                      </li>
+                    )}
+                    {partB.length > 0 && (
+                      <li>
+                        Part B: {partB.length} Short Answer Questions (
+                        {partB.reduce((s, q) => s + q.marks, 0)} marks)
+                      </li>
+                    )}
+                    {partC.length > 0 && (
+                      <li>
+                        Part C: {partC.length} Practical / Situational Question (
+                        {partC.reduce((s, q) => s + q.marks, 0)} marks)
+                      </li>
+                    )}
+                  </>
+                );
+              })()}
             </ul>
           </div>
 

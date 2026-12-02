@@ -35,12 +35,17 @@ export async function finalizeExamAttempt(attemptId: string) {
     }
   }
 
+  const hasSubjective = attempt.examConfig.questions.some(
+    (q) => q.part !== "PART_A_MCQ"
+  );
+
   const updated = await prisma.examAttempt.update({
     where: { id: attempt.id },
     data: {
       status: "SUBMITTED",
       submittedAt: new Date(),
       mcqScore,
+      ...(hasSubjective ? {} : { shortScore: 0, practicalScore: 0, totalScore: mcqScore }),
     },
   });
 
@@ -57,7 +62,15 @@ export async function finalizeExamAttempt(attemptId: string) {
       : "Assignment Pending";
     await prisma.application.update({
       where: { id: attempt.applicationId },
-      data: { status: nextStatus },
+      data: {
+        status: nextStatus,
+        ...(hasSubjective ? {} : { examScore: mcqScore }),
+      },
+    });
+  } else if (!hasSubjective) {
+    await prisma.application.update({
+      where: { id: attempt.applicationId },
+      data: { examScore: mcqScore },
     });
   }
 
