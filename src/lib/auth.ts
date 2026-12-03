@@ -26,6 +26,38 @@ export interface AdminJwtPayload {
   role: "SUPER_ADMIN" | "HR_ADMIN";
 }
 
+export interface RegisterOtpJwtPayload {
+  purpose: "REGISTER_OTP";
+  email: string;
+  otpHash: string;
+}
+
+export async function signRegisterOtpToken(payload: RegisterOtpJwtPayload) {
+  return new SignJWT(payload as unknown as Record<string, unknown>)
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime("10m")
+    .sign(getSecretKey());
+}
+
+export async function verifyRegisterOtpToken(
+  token: string
+): Promise<RegisterOtpJwtPayload | null> {
+  try {
+    const { payload } = await jwtVerify(token, getSecretKey());
+    if (
+      payload.purpose !== "REGISTER_OTP" ||
+      typeof payload.email !== "string" ||
+      typeof payload.otpHash !== "string"
+    ) {
+      return null;
+    }
+    return payload as unknown as RegisterOtpJwtPayload;
+  } catch {
+    return null;
+  }
+}
+
 export async function signCandidateToken(payload: CandidateJwtPayload) {
   return new SignJWT(payload as unknown as Record<string, unknown>)
     .setProtectedHeader({ alg: "HS256" })

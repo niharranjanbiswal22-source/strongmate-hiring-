@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-import { CANDIDATE_COOKIE, signCandidateToken } from "@/lib/auth";
+import {
+  CANDIDATE_COOKIE,
+  signCandidateToken,
+  verifyRegisterOtpToken,
+} from "@/lib/auth";
 import { generateCandidateCode } from "@/lib/server-utils";
 
 export async function POST(req: NextRequest) {
@@ -14,10 +19,39 @@ export async function POST(req: NextRequest) {
     const confirmPassword = String(body.confirmPassword || "");
     const state = String(body.state || "").trim();
     const city = String(body.city || "").trim();
+    const otp = String(body.otp || "").trim();
+    const otpToken = String(body.otpToken || "").trim();
 
     if (!fullName || !email || !mobile || !password || !state || !city) {
       return NextResponse.json(
         { error: "All required registration fields must be filled." },
+        { status: 400 }
+      );
+    }
+
+    if (!otp || !otpToken) {
+      return NextResponse.json(
+        { error: "Email OTP verification is required before registering." },
+        { status: 400 }
+      );
+    }
+
+    const decodedOtp = await verifyRegisterOtpToken(otpToken);
+    if (!decodedOtp || decodedOtp.email !== email) {
+      return NextResponse.json(
+        { error: "OTP session expired or invalid. Please request a new OTP." },
+        { status: 400 }
+      );
+    }
+
+    const expectedHash = crypto
+      .createHash("sha256")
+      .update(`${email}:${otp}`)
+      .digest("hex");
+
+    if (expectedHash !== decodedOtp.otpHash) {
+      return NextResponse.json(
+        { error: "Invalid 6-digit Email OTP. Please check and try again." },
         { status: 400 }
       );
     }
