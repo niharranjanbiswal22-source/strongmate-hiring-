@@ -1,6 +1,4 @@
 import path from "path";
-import fs from "fs/promises";
-import crypto from "crypto";
 import { prisma } from "./prisma";
 
 export async function generateCandidateCode(): Promise<string> {
@@ -39,11 +37,9 @@ export async function generateApplicationNumber(): Promise<string> {
   return `${prefix}${String(nextNum).padStart(4, "0")}`;
 }
 
-export const UPLOADS_ROOT = path.resolve(process.cwd(), "uploads");
-
 export async function saveUploadedFile(
   file: File,
-  folder: "resumes" | "photos" | "assignments",
+  folder: "resumes" | "photos",
   allowedExtensions: string[],
   maxSizeMb: number
 ): Promise<{
@@ -77,23 +73,32 @@ export async function saveUploadedFile(
     throw new Error("Executable or script files are not permitted.");
   }
 
-  const targetDir = path.join(UPLOADS_ROOT, folder);
-  await fs.mkdir(targetDir, { recursive: true });
+  const mimeFallback =
+    ext === "pdf"
+      ? "application/pdf"
+      : ext === "png"
+      ? "image/png"
+      : "image/jpeg";
+  const mimeType = file.type || mimeFallback;
+  const content = Buffer.from(await file.arrayBuffer());
 
-  const safeBase = originalName
-    .replace(/\.[^/.]+$/, "")
-    .replace(/[^a-zA-Z0-9_-]/g, "_")
-    .slice(0, 40);
-  const storedName = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}-${safeBase}.${ext}`;
-  const fullPath = path.join(targetDir, storedName);
+  const stored = await prisma.storedFile.create({
+    data: {
+      folder,
+      fileName: originalName,
+      mimeType,
+      size: file.size,
+      content,
+    },
+    select: { id: true, fileName: true, size: true, mimeType: true },
+  });
 
-  const buffer = Buffer.from(await file.arrayBuffer());
-  await fs.writeFile(fullPath, buffer);
+  const safeSlugName = originalName.replace(/[^a-zA-Z0-9._-]/g, "_");
 
   return {
-    relativePath: `${folder}/${storedName}`,
-    fileName: originalName,
-    fileSize: file.size,
-    mimeType: file.type || "application/octet-stream",
+    relativePath: `db/${stored.id}/${safeSlugName}`,
+    fileName: stored.fileName,
+    fileSize: stored.size,
+    mimeType: stored.mimeType,
   };
 }

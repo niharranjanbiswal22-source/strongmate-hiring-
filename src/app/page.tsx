@@ -6,6 +6,7 @@ import { HomeCareersShowcase } from "@/components/HomeCareersShowcase";
 import { prisma } from "@/lib/prisma";
 import { COMPANY_INFO } from "@/lib/company-data";
 import { safeJsonParse } from "@/lib/utils";
+import { ensureDatabaseSeeded } from "@/lib/auto-seed";
 import {
   ArrowRight,
   ArrowDown,
@@ -28,10 +29,16 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const jobsRaw = await prisma.jobPosition.findMany({
-    where: { isActive: true },
-    orderBy: { sortOrder: "asc" },
-  });
+  let jobsRaw: Awaited<ReturnType<typeof prisma.jobPosition.findMany>> = [];
+  try {
+    await ensureDatabaseSeeded();
+    jobsRaw = await prisma.jobPosition.findMany({
+      where: { isActive: true },
+      orderBy: { sortOrder: "asc" },
+    });
+  } catch (err) {
+    console.error("HomePage DB load error:", err);
+  }
 
   const jobs = jobsRaw.map((j) => ({
     id: j.id,

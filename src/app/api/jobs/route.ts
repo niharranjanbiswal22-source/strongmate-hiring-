@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { safeJsonParse } from "@/lib/utils";
+import { ensureDatabaseSeeded } from "@/lib/auto-seed";
 
 export async function GET() {
   try {
+    await ensureDatabaseSeeded();
     const jobs = await prisma.jobPosition.findMany({
       where: { isActive: true },
       orderBy: { sortOrder: "asc" },

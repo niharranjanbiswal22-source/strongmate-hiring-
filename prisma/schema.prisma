@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -32,6 +32,9 @@ model Candidate {
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
   applications     Application[]
+
+  @@index([fullName])
+  @@index([createdAt])
 }
 
 model JobPosition {
@@ -53,6 +56,8 @@ model JobPosition {
   updatedAt        DateTime      @updatedAt
   applications     Application[]
   examConfig       ExamConfig?
+
+  @@index([isActive, sortOrder])
 }
 
 model ExamConfig {
@@ -84,6 +89,20 @@ model ExamQuestion {
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
   answers       ExamAnswer[]
+
+  @@index([examConfigId, sortOrder])
+}
+
+model StoredFile {
+  id        String   @id @default(cuid())
+  folder    String
+  fileName  String
+  mimeType  String
+  size      Int
+  content   Bytes
+  createdAt DateTime @default(now())
+
+  @@index([folder, createdAt])
 }
 
 model Application {
@@ -124,6 +143,8 @@ model Application {
   examAttempt          ExamAttempt?
 
   @@unique([candidateId, positionId])
+  @@index([status, submittedAt])
+  @@index([positionId])
 }
 
 model ExamAttempt {
@@ -142,6 +163,8 @@ model ExamAttempt {
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt
   answers           ExamAnswer[]
+
+  @@index([status])
 }
 
 model ExamAnswer {

@@ -2,9 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { CANDIDATE_COOKIE, signCandidateToken } from "@/lib/auth";
+import { ensureDatabaseSeeded } from "@/lib/auto-seed";
 
 export async function POST(req: NextRequest) {
   try {
+    await ensureDatabaseSeeded();
     const body = await req.json();
     const identifier = String(body.identifier || "").trim();
     const password = String(body.password || "");

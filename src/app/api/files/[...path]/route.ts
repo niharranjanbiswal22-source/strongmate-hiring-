@@ -1,12 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import path from "path";
-import fs from "fs/promises";
 import { getAdminSession, getCandidateSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { UPLOADS_ROOT } from "@/lib/server-utils";
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ path: string[] }> }
 ) {
   try {
@@ -33,39 +30,43 @@ export async function GET(
           candidateId: candidate.id,
           OR: [{ resumePath: relPath }, { photoPath: relPath }],
         },
+        select: { id: true },
       });
       if (!ownedApp) {
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
     }
 
-    const fullPath = path.resolve(UPLOADS_ROOT, relPath);
-    if (!fullPath.startsWith(UPLOADS_ROOT)) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    // Format: db/<storedFileId>/<filename>
+    if (segments[0] !== "db" || !segments[1]) {
+      return NextResponse.json({ error: "File not found." }, { status: 404 });
     }
 
-    const fileBuffer = await fs.readFile(fullPath);
-    const fileName = path.basename(fullPath);
-    const ext = path.extname(fileName).toLowerCase();
+    const stored = await prisma.storedFile.findUnique({
+      where: { id: segments[1] },
+    });
 
-    const contentTypeMap: Record<string, string> = {
-      ".pdf": "application/pdf",
-      ".jpg": "image/jpeg",
-      ".jpeg": "image/jpeg",
-      ".png": "image/png",
-    };
+    if (!stored) {
+      return NextResponse.json({ error: "File not found." }, { status: 404 });
+    }
 
-    const contentType = contentTypeMap[ext] || "application/octet-stream";
+    const download = req.nextUrl.searchParams.get("download") === "1";
+    const safeFileName = stored.fileName.replace(/["\r\n]/g, "_");
 
-    return new NextResponse(fileBuffer, {
+    return new NextResponse(new Uint8Array(stored.content), {
       status: 200,
       headers: {
-        "Content-Type": contentType,
-        "Content-Disposition": `inline; filename="${fileName}"`,
+        "Content-Type": stored.mimeType || "application/octet-stream",
+        "Content-Disposition": `${
+          download ? "attachment" : "inline"
+        }; filename="${safeFileName}"`,
+        "Content-Length": String(stored.size),
         "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, max-age=3600",
       },
     });
-  } catch {
+  } catch (error) {
+    console.error("GET /api/files error:", error);
     return NextResponse.json({ error: "File not found." }, { status: 404 });
   }
 }
