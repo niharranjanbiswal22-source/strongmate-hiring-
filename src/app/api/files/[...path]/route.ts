@@ -28,15 +28,10 @@ export async function GET(
     }
 
     if (!admin && candidate) {
-      // Verify file belongs to this candidate's own applications or assignments
       const ownedApp = await prisma.application.findFirst({
         where: {
           candidateId: candidate.id,
-          OR: [
-            { resumePath: relPath },
-            { photoPath: relPath },
-            { assignmentSubmission: { filePath: relPath } },
-          ],
+          OR: [{ resumePath: relPath }, { photoPath: relPath }],
         },
       });
       if (!ownedApp) {
@@ -58,10 +53,6 @@ export async function GET(
       ".jpg": "image/jpeg",
       ".jpeg": "image/jpeg",
       ".png": "image/png",
-      ".doc": "application/msword",
-      ".docx":
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      ".zip": "application/zip",
     };
 
     const contentType = contentTypeMap[ext] || "application/octet-stream";

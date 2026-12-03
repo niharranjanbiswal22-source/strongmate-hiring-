@@ -1,6 +1,5 @@
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
-import { CareerAssistantWidget } from "@/components/CareerAssistantWidget";
 import { HomeCareersShowcase } from "@/components/HomeCareersShowcase";
 import { prisma } from "@/lib/prisma";
 import { safeJsonParse } from "@/lib/utils";
@@ -40,7 +39,6 @@ export default async function CareersPage() {
         />
       </main>
       <Footer />
-      <CareerAssistantWidget />
     </div>
   );
 }

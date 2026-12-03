@@ -65,14 +65,9 @@ export async function POST(
       );
     }
 
-    // Group by part so Part A -> Part B -> Part C stays structured, and randomize within each part if enabled
-    const partA = examConfig.questions.filter((q) => q.part === "PART_A_MCQ");
-    const partB = examConfig.questions.filter((q) => q.part === "PART_B_SHORT");
-    const partC = examConfig.questions.filter((q) => q.part === "PART_C_PRACTICAL");
-
     const orderedQuestions = examConfig.randomizeQuestions
-      ? [...shuffleArray(partA), ...shuffleArray(partB), ...shuffleArray(partC)]
-      : [...partA, ...partB, ...partC];
+      ? shuffleArray(examConfig.questions)
+      : examConfig.questions;
 
     const startedAt = new Date();
     const expiresAt = new Date(
@@ -90,7 +85,10 @@ export async function POST(
       },
     });
 
-    return NextResponse.json({ message: "Examination started.", attemptId: attempt.id });
+    return NextResponse.json({
+      message: "Examination started.",
+      attemptId: attempt.id,
+    });
   } catch (error) {
     console.error("POST /api/exam/[applicationId]/start error:", error);
     return NextResponse.json(

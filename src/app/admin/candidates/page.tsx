@@ -15,12 +15,10 @@ import {
   Eye,
   Ban,
   CheckCircle2,
+  XCircle,
   RotateCcw,
-  Edit3,
-  Award,
   FileText,
   X,
-  Unlock,
 } from "lucide-react";
 
 interface CandidateApp {
@@ -48,8 +46,6 @@ interface CandidateApp {
   status: string;
   hrRemarks: string | null;
   examScore: number | null;
-  assignmentScore: number | null;
-  totalScore: number | null;
   percentage: number | null;
   resultsPublished: boolean;
   submittedAt: string;
@@ -58,14 +54,6 @@ interface CandidateApp {
     id: string;
     status: string;
     mcqScore: number;
-    totalScore: number | null;
-  } | null;
-  assignmentSubmission: {
-    id: string;
-    filePath: string;
-    fileName: string;
-    allowResubmitAfterDeadline: boolean;
-    totalScore: number | null;
   } | null;
 }
 
@@ -96,26 +84,15 @@ function AdminCandidatesContent() {
 
   const [search, setSearch] = useState(() => searchParams.get("search") || "");
   const [positionId, setPositionId] = useState("");
-  const [location, setLocation] = useState("");
   const [status, setStatus] = useState("");
   const [toast, setToast] = useState("");
-
   const [viewCandidate, setViewCandidate] = useState<CandidateRow | null>(null);
-  const [editCandidate, setEditCandidate] = useState<CandidateRow | null>(null);
-  const [editForm, setEditForm] = useState({
-    fullName: "",
-    email: "",
-    mobile: "",
-    state: "",
-    city: "",
-  });
 
   const loadData = useCallback(async () => {
     try {
       const qs = new URLSearchParams();
       if (search) qs.set("search", search);
       if (positionId) qs.set("positionId", positionId);
-      if (location) qs.set("location", location);
       if (status) qs.set("status", status);
 
       const [candRes, jobRes] = await Promise.all([
@@ -135,7 +112,7 @@ function AdminCandidatesContent() {
     } finally {
       setLoading(false);
     }
-  }, [search, positionId, location, status, router]);
+  }, [search, positionId, status, router]);
 
   useEffect(() => {
     void loadData();
@@ -162,35 +139,23 @@ function AdminCandidatesContent() {
     }
   }
 
-  async function handleSaveEdit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!editCandidate) return;
-    const res = await fetch(`/api/admin/candidates/${editCandidate.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(editForm),
-    });
-    if (res.ok) {
-      setEditCandidate(null);
-      showToast("Candidate profile updated.");
-      loadData();
-    }
-  }
-
-  async function updateAppStatus(applicationId: string, newStatus: string) {
+  async function quickApproveDecision(
+    applicationId: string,
+    decision: "Selected" | "Rejected"
+  ) {
     const res = await fetch(`/api/admin/applications/${applicationId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: newStatus }),
+      body: JSON.stringify({ status: decision, resultsPublished: true }),
     });
     if (res.ok) {
-      showToast(`Status updated to "${newStatus}".`);
+      showToast(`Candidate marked ${decision} & result approved.`);
       loadData();
     }
   }
 
   async function resetExamAttempt(applicationId: string) {
-    if (!confirm("Reset this candidate's exam attempt? Their current answers will be cleared so they can retake the exam.")) {
+    if (!confirm("Reset this candidate's 20-MCQ exam attempt?")) {
       return;
     }
     const res = await fetch(`/api/admin/applications/${applicationId}`, {
@@ -199,23 +164,7 @@ function AdminCandidatesContent() {
       body: JSON.stringify({ resetExam: true }),
     });
     if (res.ok) {
-      showToast("Exam attempt reset successfully.");
-      loadData();
-    }
-  }
-
-  async function grantAssignmentResubmit(applicationId: string, allow: boolean) {
-    const res = await fetch(`/api/admin/applications/${applicationId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ allowAssignmentResubmit: allow }),
-    });
-    if (res.ok) {
-      showToast(
-        allow
-          ? "Assignment upload permission granted."
-          : "Assignment upload permission revoked."
-      );
+      showToast("Exam attempt reset.");
       loadData();
     }
   }
@@ -228,15 +177,12 @@ function AdminCandidatesContent() {
       "Mobile",
       "City",
       "State",
-      "Blocked",
       "Application #",
       "Position",
-      "Status",
       "Exam Score (/20)",
-      "Assignment Score (/20)",
-      "Total (/40)",
       "Percentage",
-      "Published",
+      "Status",
+      "Approved",
     ];
 
     const rows: string[][] = [];
@@ -249,14 +195,11 @@ function AdminCandidatesContent() {
           c.mobile,
           c.city,
           c.state,
-          c.isBlocked ? "Yes" : "No",
+          "—",
+          "—",
           "—",
           "—",
           "Registered Only",
-          "—",
-          "—",
-          "—",
-          "—",
           "—",
         ]);
       } else {
@@ -268,15 +211,16 @@ function AdminCandidatesContent() {
             c.mobile,
             a.city,
             a.state,
-            c.isBlocked ? "Yes" : "No",
             a.applicationNumber,
             a.position.title,
-            a.status,
-            a.examScore !== null ? String(a.examScore) : "—",
-            a.assignmentScore !== null ? String(a.assignmentScore) : "—",
-            a.totalScore !== null ? String(a.totalScore) : "—",
+            a.examScore !== null
+              ? String(a.examScore)
+              : a.examAttempt?.status === "SUBMITTED"
+              ? String(a.examAttempt.mcqScore)
+              : "—",
             a.percentage !== null ? `${a.percentage}%` : "—",
-            a.resultsPublished ? "Yes" : "No",
+            a.status,
+            a.resultsPublished ? "Yes" : "Pending",
           ]);
         }
       }
@@ -298,32 +242,30 @@ function AdminCandidatesContent() {
   return (
     <AdminShell>
       <div className="space-y-6">
-        {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <span className="text-xs font-bold uppercase tracking-widest text-[#E31828]">
-              HR &amp; Recruitment Operations
+              Admin Approval &amp; Results
             </span>
             <h1 className="text-2xl font-extrabold text-[#101827] mt-0.5">
-              Candidate &amp; Application Management
+              Candidates &amp; 20-MCQ Results
             </h1>
           </div>
           <button
             onClick={exportCsv}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#101827] hover:bg-[#1e293b] text-white text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#101827] hover:bg-[#1e293b] text-white text-xs font-semibold cursor-pointer"
           >
-            <Download className="w-4 h-4" /> Export CSV Report
+            <Download className="w-4 h-4" /> Export CSV
           </button>
         </div>
 
         {toast && (
-          <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold">
+          <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold">
             {toast}
           </div>
         )}
 
-        {/* Search & Filters */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-5 shadow-xs grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div className="relative">
             <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
             <input
@@ -331,14 +273,14 @@ function AdminCandidatesContent() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search Name, SMC-CAND ID, Mobile..."
-              className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm"
+              className="w-full pl-9 pr-3 py-2.5 rounded-full bg-[#F4F6FA] border border-slate-200 text-xs sm:text-sm"
             />
           </div>
 
           <select
             value={positionId}
             onChange={(e) => setPositionId(e.target.value)}
-            className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white"
+            className="w-full px-4 py-2.5 rounded-full bg-[#F4F6FA] border border-slate-200 text-xs sm:text-sm"
           >
             <option value="">All Positions</option>
             {jobs.map((j) => (
@@ -348,20 +290,12 @@ function AdminCandidatesContent() {
             ))}
           </select>
 
-          <input
-            type="text"
-            value={location}
-            onChange={(e) => setLocation(e.target.value)}
-            placeholder="Filter by City / State..."
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm"
-          />
-
           <select
             value={status}
             onChange={(e) => setStatus(e.target.value)}
-            className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white"
+            className="w-full px-4 py-2.5 rounded-full bg-[#F4F6FA] border border-slate-200 text-xs sm:text-sm"
           >
-            <option value="">All Application Statuses</option>
+            <option value="">All Statuses</option>
             {APPLICATION_STATUSES.map((st) => (
               <option key={st} value={st}>
                 {st}
@@ -370,13 +304,12 @@ function AdminCandidatesContent() {
           </select>
         </div>
 
-        {/* Candidates List */}
         {loading ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-sm text-slate-500">
+          <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-sm text-slate-500">
             Loading candidate records...
           </div>
         ) : candidates.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center text-sm text-slate-500">
+          <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-sm text-slate-500">
             No matching candidates found.
           </div>
         ) : (
@@ -384,17 +317,16 @@ function AdminCandidatesContent() {
             {candidates.map((cand) => (
               <div
                 key={cand.id}
-                className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4"
+                className="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4"
               >
-                {/* Candidate Header */}
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-slate-100">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-bold px-2.5 py-1 rounded bg-[#101827] text-white">
+                      <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-full bg-[#101827] text-white">
                         {cand.candidateCode}
                       </span>
                       {cand.isBlocked && (
-                        <span className="text-xs font-bold px-2.5 py-1 rounded bg-red-100 text-red-800">
+                        <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-red-100 text-red-800">
                           BLOCKED
                         </span>
                       )}
@@ -414,175 +346,120 @@ function AdminCandidatesContent() {
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       onClick={() => setViewCandidate(cand)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-[#101827] hover:bg-slate-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-slate-200 bg-[#F8FAFC] text-xs font-semibold text-[#101827] hover:bg-slate-100 cursor-pointer"
                     >
-                      <Eye className="w-3.5 h-3.5" /> View Profile
-                    </button>
-                    <button
-                      onClick={() => {
-                        setEditCandidate(cand);
-                        setEditForm({
-                          fullName: cand.fullName,
-                          email: cand.email,
-                          mobile: cand.mobile,
-                          state: cand.state,
-                          city: cand.city,
-                        });
-                      }}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-[#101827] hover:bg-slate-50 cursor-pointer"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" /> Edit
+                      <Eye className="w-3.5 h-3.5" /> Profile
                     </button>
                     <button
                       onClick={() => toggleBlock(cand)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold cursor-pointer ${
                         cand.isBlocked
-                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
-                          : "bg-red-50 text-red-700 border border-red-200 hover:bg-red-100"
+                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                          : "bg-red-50 text-red-700 border border-red-200"
                       }`}
                     >
-                      {cand.isBlocked ? (
-                        <>
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Unblock
-                        </>
-                      ) : (
-                        <>
-                          <Ban className="w-3.5 h-3.5" /> Block
-                        </>
-                      )}
+                      <Ban className="w-3.5 h-3.5" />
+                      {cand.isBlocked ? "Unblock" : "Block"}
                     </button>
                   </div>
                 </div>
 
-                {/* Candidate Applications */}
                 {cand.applications.length === 0 ? (
                   <p className="text-xs text-slate-500 italic">
                     Registered candidate — no job application submitted yet.
                   </p>
                 ) : (
                   <div className="space-y-3">
-                    {cand.applications.map((app) => (
-                      <div
-                        key={app.id}
-                        className="p-4 rounded-xl bg-[#F4F6F9] border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-                      >
-                        <div className="space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-xs font-bold text-[#101827]">
-                              {app.applicationNumber}
-                            </span>
-                            <span className="text-sm font-bold text-[#101827]">
-                              {app.position.title}
-                            </span>
-                            <span
-                              className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${getStatusBadgeStyle(
-                                app.status
-                              )}`}
-                            >
-                              {app.status}
-                            </span>
-                            {app.resultsPublished && (
-                              <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                                Published: {app.totalScore ?? 0}/40 (
-                                {app.percentage?.toFixed(1) ?? 0}%)
-                              </span>
-                            )}
-                          </div>
+                    {cand.applications.map((app) => {
+                      const score =
+                        app.examAttempt?.status === "SUBMITTED"
+                          ? app.examAttempt.mcqScore
+                          : app.examScore;
 
-                          <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
-                            <span>
-                              Exam:{" "}
-                              <strong>
-                                {app.examAttempt?.status === "SUBMITTED"
-                                  ? `Submitted (MCQ ${app.examAttempt.mcqScore}/10)`
-                                  : app.examAttempt?.status === "IN_PROGRESS"
-                                  ? "In Progress"
-                                  : "Pending"}
-                              </strong>
-                            </span>
-                            <span>
-                              Assignment:{" "}
-                              <strong>
-                                {app.assignmentSubmission
-                                  ? app.assignmentSubmission.fileName
-                                  : "Pending"}
-                              </strong>
-                            </span>
-                            <a
-                              href={`/api/files/${app.resumePath}`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-[#E31828] font-semibold hover:underline inline-flex items-center gap-1"
-                            >
-                              <FileText className="w-3.5 h-3.5" /> Resume PDF
-                            </a>
-                            {app.assignmentSubmission && (
+                      return (
+                        <div
+                          key={app.id}
+                          className="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                        >
+                          <div className="space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-xs font-bold text-[#101827]">
+                                {app.applicationNumber}
+                              </span>
+                              <span className="text-sm font-bold text-[#101827]">
+                                {app.position.title}
+                              </span>
+                              <span
+                                className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${getStatusBadgeStyle(
+                                  app.status
+                                )}`}
+                              >
+                                {app.status}
+                              </span>
+                              {app.resultsPublished && (
+                                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                                  Approved Result
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600">
+                              <span>
+                                20-MCQ Score:{" "}
+                                <strong className="text-[#101827]">
+                                  {score !== null && score !== undefined
+                                    ? `${score} / 20 (${((score / 20) * 100).toFixed(1)}%)`
+                                    : "Pending Exam"}
+                                </strong>
+                              </span>
                               <a
-                                href={`/api/files/${app.assignmentSubmission.filePath}`}
+                                href={`/api/files/${app.resumePath}`}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="text-[#101827] font-semibold hover:underline inline-flex items-center gap-1"
+                                className="text-[#E31828] font-semibold hover:underline inline-flex items-center gap-1"
                               >
-                                <Download className="w-3.5 h-3.5" /> Assignment File
+                                <FileText className="w-3.5 h-3.5" /> Resume PDF
                               </a>
-                            )}
+                            </div>
                           </div>
-                        </div>
 
-                        <div className="flex flex-wrap items-center gap-2 shrink-0">
-                          <select
-                            value={app.status}
-                            onChange={(e) =>
-                              updateAppStatus(app.id, e.target.value)
-                            }
-                            className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-[#101827]"
-                          >
-                            {APPLICATION_STATUSES.map((st) => (
-                              <option key={st} value={st}>
-                                {st}
-                              </option>
-                            ))}
-                          </select>
-
-                          {app.examAttempt && (
-                            <button
-                              onClick={() => resetExamAttempt(app.id)}
-                              title="Reset Exam Attempt"
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-xs font-semibold hover:bg-amber-100 cursor-pointer"
-                            >
-                              <RotateCcw className="w-3.5 h-3.5" /> Reset Exam
-                            </button>
-                          )}
-
-                          {app.assignmentSubmission && (
+                          <div className="flex flex-wrap items-center gap-2 shrink-0">
                             <button
                               onClick={() =>
-                                grantAssignmentResubmit(
-                                  app.id,
-                                  !app.assignmentSubmission!
-                                    .allowResubmitAfterDeadline
-                                )
+                                quickApproveDecision(app.id, "Selected")
                               }
-                              title="Toggle post-deadline assignment upload permission"
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-[#101827] hover:bg-slate-100 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
                             >
-                              <Unlock className="w-3.5 h-3.5" />
-                              {app.assignmentSubmission
-                                .allowResubmitAfterDeadline
-                                ? "Revoke Reupload"
-                                : "Allow Reupload"}
+                              <CheckCircle2 className="w-3.5 h-3.5" /> Select
                             </button>
-                          )}
+                            <button
+                              onClick={() =>
+                                quickApproveDecision(app.id, "Rejected")
+                              }
+                              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[#E31828] hover:bg-[#c81422] text-white text-xs font-bold cursor-pointer"
+                            >
+                              <XCircle className="w-3.5 h-3.5" /> Reject
+                            </button>
 
-                          <Link
-                            href={`/admin/evaluations/${app.id}`}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#E31828] hover:bg-[#c81422] text-white text-xs font-semibold"
-                          >
-                            <Award className="w-3.5 h-3.5" /> Grade &amp; Publish
-                          </Link>
+                            {app.examAttempt && (
+                              <button
+                                onClick={() => resetExamAttempt(app.id)}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-amber-300 bg-amber-50 text-amber-900 text-xs font-semibold hover:bg-amber-100 cursor-pointer"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" /> Reset
+                              </button>
+                            )}
+
+                            <Link
+                              href={`/admin/evaluations/${app.id}`}
+                              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[#101827] hover:bg-[#1e293b] text-white text-xs font-semibold"
+                            >
+                              Review Answers
+                            </Link>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -591,10 +468,9 @@ function AdminCandidatesContent() {
         )}
       </div>
 
-      {/* View Candidate Modal */}
       {viewCandidate && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 space-y-5 shadow-xl">
+          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 space-y-5 shadow-xl">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div>
                 <span className="font-mono text-xs font-bold text-[#E31828]">
@@ -606,13 +482,13 @@ function AdminCandidatesContent() {
               </div>
               <button
                 onClick={() => setViewCandidate(null)}
-                className="p-2 rounded-lg hover:bg-slate-100"
+                className="p-2 rounded-full hover:bg-slate-100"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 text-xs bg-[#F4F6F9] p-4 rounded-xl">
+            <div className="grid grid-cols-2 gap-3 text-xs bg-[#F4F6FA] p-4 rounded-2xl">
               <div>
                 <span className="text-slate-500">Email:</span>{" "}
                 <strong>{viewCandidate.email}</strong>
@@ -628,7 +504,7 @@ function AdminCandidatesContent() {
                 </strong>
               </div>
               <div>
-                <span className="text-slate-500">Account Status:</span>{" "}
+                <span className="text-slate-500">Status:</span>{" "}
                 <strong>{viewCandidate.isBlocked ? "Blocked" : "Active"}</strong>
               </div>
             </div>
@@ -636,7 +512,7 @@ function AdminCandidatesContent() {
             {viewCandidate.applications.map((app) => (
               <div
                 key={app.id}
-                className="border border-slate-200 rounded-xl p-4 space-y-3 text-xs"
+                className="border border-slate-200 rounded-2xl p-4 space-y-3 text-xs"
               >
                 <div className="flex items-center justify-between">
                   <strong className="text-sm text-[#101827]">
@@ -652,8 +528,7 @@ function AdminCandidatesContent() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-700">
                   <p>
-                    <strong>DOB / Gender:</strong> {app.dateOfBirth}{" "}
-                    {app.gender ? `(${app.gender})` : ""}
+                    <strong>DOB:</strong> {app.dateOfBirth}
                   </p>
                   <p>
                     <strong>Address:</strong> {app.currentAddress}, {app.city},{" "}
@@ -664,8 +539,7 @@ function AdminCandidatesContent() {
                     {app.university}, {app.passingYear})
                   </p>
                   <p>
-                    <strong>Experience:</strong> {app.workExperience}{" "}
-                    {app.currentCompany ? `@ ${app.currentCompany}` : ""}
+                    <strong>Experience:</strong> {app.workExperience}
                   </p>
                   <p>
                     <strong>Expected Salary:</strong> {app.expectedSalary}
@@ -679,7 +553,7 @@ function AdminCandidatesContent() {
                     href={`/api/files/${app.resumePath}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="px-3 py-1.5 rounded-lg bg-[#101827] text-white font-semibold"
+                    className="px-4 py-1.5 rounded-full bg-[#101827] text-white font-semibold"
                   >
                     Download Resume ({app.resumeName})
                   </a>
@@ -688,7 +562,7 @@ function AdminCandidatesContent() {
                       href={`/api/files/${app.photoPath}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="px-3 py-1.5 rounded-lg border border-slate-300 text-[#101827] font-semibold"
+                      className="px-4 py-1.5 rounded-full border border-slate-300 text-[#101827] font-semibold"
                     >
                       View Photograph
                     </a>
@@ -697,118 +571,6 @@ function AdminCandidatesContent() {
               </div>
             ))}
           </div>
-        </div>
-      )}
-
-      {/* Edit Candidate Modal */}
-      {editCandidate && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <form
-            onSubmit={handleSaveEdit}
-            className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-extrabold text-[#101827]">
-                Edit Candidate ({editCandidate.candidateCode})
-              </h3>
-              <button
-                type="button"
-                onClick={() => setEditCandidate(null)}
-                className="p-1.5 rounded-lg hover:bg-slate-100"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="space-y-3 text-sm">
-              <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">
-                  Full Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editForm.fullName}
-                  onChange={(e) =>
-                    setEditForm({ ...editForm, fullName: e.target.value })
-                  }
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">
-                  Email
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={editForm.email}
-                  onChange={(e) =>
-                    setEditForm({ ...editForm, email: e.target.value })
-                  }
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-600 mb-1">
-                  Mobile
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editForm.mobile}
-                  onChange={(e) =>
-                    setEditForm({ ...editForm, mobile: e.target.value })
-                  }
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
-                    State
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={editForm.state}
-                    onChange={(e) =>
-                      setEditForm({ ...editForm, state: e.target.value })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">
-                    City
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={editForm.city}
-                    onChange={(e) =>
-                      setEditForm({ ...editForm, city: e.target.value })
-                    }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300"
-                  />
-                </div>
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setEditCandidate(null)}
-                className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-5 py-2 rounded-xl bg-[#E31828] text-white text-xs font-semibold cursor-pointer"
-              >
-                Save Changes
-              </button>
-            </div>
-          </form>
         </div>
       )}
     </AdminShell>

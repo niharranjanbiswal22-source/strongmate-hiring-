@@ -18,7 +18,7 @@ export async function PATCH(
 
     const application = await prisma.application.findUnique({
       where: { id: applicationId },
-      include: { examAttempt: true, assignmentSubmission: true },
+      include: { examAttempt: true },
     });
 
     if (!application) {
@@ -28,7 +28,7 @@ export async function PATCH(
       );
     }
 
-    // Action 1: Reset Exam Attempt
+    // Reset Exam Attempt
     if (body.resetExam === true && application.examAttempt) {
       await prisma.examAttempt.delete({
         where: { id: application.examAttempt.id },
@@ -38,9 +38,9 @@ export async function PATCH(
         data: {
           status: "Exam Pending",
           examScore: null,
-          totalScore: null,
           percentage: null,
           resultsPublished: false,
+          resultsPublishedAt: null,
         },
       });
       return NextResponse.json({
@@ -48,23 +48,7 @@ export async function PATCH(
       });
     }
 
-    // Action 2: Grant assignment resubmission after deadline
-    if (
-      typeof body.allowAssignmentResubmit === "boolean" &&
-      application.assignmentSubmission
-    ) {
-      await prisma.assignmentSubmission.update({
-        where: { id: application.assignmentSubmission.id },
-        data: { allowResubmitAfterDeadline: body.allowAssignmentResubmit },
-      });
-      return NextResponse.json({
-        message: body.allowAssignmentResubmit
-          ? "Assignment resubmission permission granted."
-          : "Assignment resubmission permission revoked.",
-      });
-    }
-
-    // Action 3: Update Status & HR Remarks
+    // 1-click Admin Approval (Selected or Rejected) + publish result
     const updateData: Record<string, unknown> = {};
     if (typeof body.status === "string") {
       if (
@@ -78,6 +62,20 @@ export async function PATCH(
         );
       }
       updateData.status = body.status;
+      if (body.status === "Selected" || body.status === "Rejected") {
+        updateData.resultsPublished = true;
+        updateData.resultsPublishedAt = new Date();
+        if (application.examAttempt && application.examScore === null) {
+          const score = application.examAttempt.mcqScore ?? 0;
+          updateData.examScore = score;
+          updateData.percentage = Number(((score / 20) * 100).toFixed(1));
+        }
+      }
+    }
+
+    if (typeof body.resultsPublished === "boolean") {
+      updateData.resultsPublished = body.resultsPublished;
+      updateData.resultsPublishedAt = body.resultsPublished ? new Date() : null;
     }
 
     if (typeof body.hrRemarks === "string") {

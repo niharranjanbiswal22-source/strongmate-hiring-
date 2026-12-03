@@ -13,7 +13,6 @@ import {
   ArrowLeft,
   ArrowRight,
   ClipboardCheck,
-  FileText,
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -30,10 +29,9 @@ export default async function CareerDetailPage({
     include: {
       examConfig: {
         include: {
-          questions: { where: { isActive: true }, select: { part: true, marks: true } },
+          questions: { where: { isActive: true }, select: { id: true, marks: true } },
         },
       },
-      assignmentConfig: true,
     },
   });
 
@@ -43,12 +41,11 @@ export default async function CareerDetailPage({
 
   const responsibilities = safeJsonParse<string[]>(job.responsibilities, []);
   const requirements = safeJsonParse<string[]>(job.requirements, []);
-  const rubric = safeJsonParse<
-    Array<{ title: string; maxMarks: number; description: string }>
-  >(job.assignmentConfig?.rubricJson, []);
+  const qCount = job.examConfig?.questions.length ?? 20;
+  const totalMarks = job.examConfig?.totalMarks ?? 20;
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4F6F9]">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC]">
       <Navbar />
 
       <section className="bg-[#101827] text-white py-12 border-b border-slate-800">
@@ -78,7 +75,7 @@ export default async function CareerDetailPage({
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8 flex-1 w-full">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white p-4 rounded-xl border border-slate-200">
+          <div className="bg-white p-4 rounded-2xl border border-slate-200">
             <p className="text-xs font-semibold text-slate-500 uppercase flex items-center gap-1.5">
               <MapPin className="w-3.5 h-3.5 text-[#E31828]" /> Location
             </p>
@@ -86,7 +83,7 @@ export default async function CareerDetailPage({
               {job.locations}
             </p>
           </div>
-          <div className="bg-white p-4 rounded-xl border border-slate-200">
+          <div className="bg-white p-4 rounded-2xl border border-slate-200">
             <p className="text-xs font-semibold text-slate-500 uppercase flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-[#E31828]" /> Experience
             </p>
@@ -94,7 +91,7 @@ export default async function CareerDetailPage({
               {job.experience}
             </p>
           </div>
-          <div className="bg-white p-4 rounded-xl border border-slate-200">
+          <div className="bg-white p-4 rounded-2xl border border-slate-200">
             <p className="text-xs font-semibold text-slate-500 uppercase flex items-center gap-1.5">
               <GraduationCap className="w-3.5 h-3.5 text-[#E31828]" /> Qualification
             </p>
@@ -102,7 +99,7 @@ export default async function CareerDetailPage({
               {job.qualification}
             </p>
           </div>
-          <div className="bg-white p-4 rounded-xl border border-slate-200">
+          <div className="bg-white p-4 rounded-2xl border border-slate-200">
             <p className="text-xs font-semibold text-slate-500 uppercase flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5 text-[#E31828]" /> Deadline
             </p>
@@ -113,7 +110,7 @@ export default async function CareerDetailPage({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-white rounded-2xl border border-slate-200 p-6">
+          <div className="bg-white rounded-3xl border border-slate-200 p-6">
             <h2 className="text-lg font-extrabold text-[#101827] mb-4">
               Responsibilities
             </h2>
@@ -127,7 +124,7 @@ export default async function CareerDetailPage({
             </ul>
           </div>
 
-          <div className="bg-white rounded-2xl border border-slate-200 p-6">
+          <div className="bg-white rounded-3xl border border-slate-200 p-6">
             <h2 className="text-lg font-extrabold text-[#101827] mb-4">
               Requirements &amp; Skills
             </h2>
@@ -142,77 +139,27 @@ export default async function CareerDetailPage({
           </div>
         </div>
 
-        {/* Assessment Overview */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-3">
-            <div className="flex items-center gap-2 text-[#E31828] font-bold text-sm">
-              <ClipboardCheck className="w-5 h-5" />
-              Stage 1: Online Examination (20 Marks)
-            </div>
-            <p className="text-sm text-slate-600">
-              Duration:{" "}
-              <strong>{job.examConfig?.durationMinutes ?? 30} minutes</strong>
-            </p>
-            <ul className="text-xs text-slate-600 space-y-1.5 list-disc pl-4">
-              {(() => {
-                const qs = job.examConfig?.questions || [];
-                const partA = qs.filter((q) => q.part === "PART_A_MCQ");
-                const partB = qs.filter((q) => q.part === "PART_B_SHORT");
-                const partC = qs.filter((q) => q.part === "PART_C_PRACTICAL");
-                return (
-                  <>
-                    {partA.length > 0 && (
-                      <li>
-                        Part A: {partA.length} Reasoning &amp; Aptitude MCQs (
-                        {partA.reduce((s, q) => s + q.marks, 0)} marks)
-                      </li>
-                    )}
-                    {partB.length > 0 && (
-                      <li>
-                        Part B: {partB.length} Short Answer Questions (
-                        {partB.reduce((s, q) => s + q.marks, 0)} marks)
-                      </li>
-                    )}
-                    {partC.length > 0 && (
-                      <li>
-                        Part C: {partC.length} Practical / Situational Question (
-                        {partC.reduce((s, q) => s + q.marks, 0)} marks)
-                      </li>
-                    )}
-                  </>
-                );
-              })()}
-            </ul>
+        {/* Online Exam Overview */}
+        <div className="bg-white rounded-3xl border border-slate-200 p-6 space-y-2">
+          <div className="flex items-center gap-2 text-[#E31828] font-bold text-sm">
+            <ClipboardCheck className="w-5 h-5" />
+            Online Reasoning MCQ Examination ({totalMarks} Marks)
           </div>
-
-          <div className="bg-white rounded-2xl border border-slate-200 p-6 space-y-3">
-            <div className="flex items-center gap-2 text-[#101827] font-bold text-sm">
-              <FileText className="w-5 h-5 text-[#E31828]" />
-              Stage 2: Practical Assignment (20 Marks)
-            </div>
-            <p className="text-sm font-semibold text-[#101827]">
-              {job.assignmentConfig?.title}
-            </p>
-            {rubric.length > 0 && (
-              <ul className="text-xs text-slate-600 space-y-1">
-                {rubric.map((r, idx) => (
-                  <li key={idx}>
-                    &bull; {r.title}: <strong>{r.maxMarks} marks</strong>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+          <p className="text-sm text-slate-600">
+            <strong>{qCount} Reasoning Multiple Choice Questions</strong> (1
+            mark each = {totalMarks} marks) &bull; Duration:{" "}
+            <strong>{job.examConfig?.durationMinutes ?? 30} minutes</strong>.
+            Result &amp; Selected/Rejected status are published after Admin
+            approval.
+          </p>
         </div>
 
-        <div className="bg-[#101827] text-white rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="bg-[#101827] text-white rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div>
-            <h3 className="text-xl font-bold">
-              Apply for {job.title}
-            </h3>
+            <h3 className="text-xl font-bold">Apply for {job.title}</h3>
             <p className="text-sm text-slate-300 mt-1">
-              Register or sign in to submit your application and unlock your
-              online exam &amp; practical assignment.
+              Register or sign in to submit your application and take the 20-mark
+              Reasoning MCQ exam.
             </p>
           </div>
           <Link

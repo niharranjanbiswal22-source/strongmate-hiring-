@@ -11,13 +11,14 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const examConfigId = String(body.examConfigId || "");
-    const part = String(body.part || "PART_A_MCQ");
     const questionText = String(body.questionText || "").trim();
-    const marks = Number(body.marks || (part === "PART_A_MCQ" ? 1 : part === "PART_B_SHORT" ? 3 : 4));
+    const options = Array.isArray(body.options) ? body.options : [];
+    const correctOption = Number(body.correctOption ?? 0);
+    const marks = Number(body.marks || 1);
 
-    if (!examConfigId || !questionText) {
+    if (!examConfigId || !questionText || options.length < 4) {
       return NextResponse.json(
-        { error: "Exam ID and question text are required." },
+        { error: "Exam ID, question text, and 4 options are required." },
         { status: 400 }
       );
     }
@@ -27,25 +28,19 @@ export async function POST(req: NextRequest) {
     const q = await prisma.examQuestion.create({
       data: {
         examConfigId,
-        part,
         questionText,
-        optionsJson:
-          part === "PART_A_MCQ" && Array.isArray(body.options)
-            ? JSON.stringify(body.options)
-            : null,
-        correctOption:
-          part === "PART_A_MCQ" && typeof body.correctOption === "number"
-            ? body.correctOption
-            : null,
-        sampleAnswer:
-          part !== "PART_A_MCQ" ? String(body.sampleAnswer || "").trim() || null : null,
+        optionsJson: JSON.stringify(options),
+        correctOption,
         marks,
         sortOrder: count + 1,
         isActive: true,
       },
     });
 
-    return NextResponse.json({ message: "Question added.", question: q }, { status: 201 });
+    return NextResponse.json(
+      { message: "MCQ question added.", question: q },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("POST /api/admin/exams/questions error:", error);
     return NextResponse.json(
@@ -68,23 +63,15 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Missing question ID." }, { status: 400 });
     }
 
-    const part = String(body.part || "PART_A_MCQ");
-
     const updated = await prisma.examQuestion.update({
       where: { id },
       data: {
-        part,
         questionText: String(body.questionText || "").trim(),
-        optionsJson:
-          part === "PART_A_MCQ" && Array.isArray(body.options)
-            ? JSON.stringify(body.options)
-            : null,
+        optionsJson: Array.isArray(body.options)
+          ? JSON.stringify(body.options)
+          : undefined,
         correctOption:
-          part === "PART_A_MCQ" && typeof body.correctOption === "number"
-            ? body.correctOption
-            : null,
-        sampleAnswer:
-          part !== "PART_A_MCQ" ? String(body.sampleAnswer || "").trim() || null : null,
+          typeof body.correctOption === "number" ? body.correctOption : undefined,
         marks: Number(body.marks || 1),
         isActive: body.isActive !== undefined ? Boolean(body.isActive) : true,
       },

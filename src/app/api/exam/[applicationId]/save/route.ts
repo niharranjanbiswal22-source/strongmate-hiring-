@@ -48,15 +48,16 @@ export async function POST(
     if (new Date() > attempt.expiresAt) {
       await finalizeExamAttempt(attempt.id);
       return NextResponse.json(
-        { error: "Examination timer expired. Your answers have been auto-submitted.", expired: true },
+        {
+          error: "Examination timer expired. Your answers have been auto-submitted.",
+          expired: true,
+        },
         { status: 403 }
       );
     }
 
     const selectedOption =
       typeof body.selectedOption === "number" ? body.selectedOption : null;
-    const textAnswer =
-      typeof body.textAnswer === "string" ? body.textAnswer : null;
     const markedForReview = Boolean(body.markedForReview);
 
     await prisma.examAnswer.upsert({
@@ -68,14 +69,12 @@ export async function POST(
       },
       update: {
         ...(body.selectedOption !== undefined ? { selectedOption } : {}),
-        ...(body.textAnswer !== undefined ? { textAnswer } : {}),
         ...(body.markedForReview !== undefined ? { markedForReview } : {}),
       },
       create: {
         attemptId: attempt.id,
         questionId,
         selectedOption,
-        textAnswer,
         markedForReview,
       },
     });

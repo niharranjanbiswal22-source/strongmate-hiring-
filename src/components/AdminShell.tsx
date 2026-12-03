@@ -9,7 +9,6 @@ import {
   Users,
   Briefcase,
   ClipboardCheck,
-  FileText,
   LogOut,
   ExternalLink,
   Menu,
@@ -36,15 +35,13 @@ export function AdminShell({
 
   const navItems = [
     { href: "/admin", label: "Overview Hub", icon: LayoutDashboard },
-    { href: "/admin/candidates", label: "Candidates & Grades", icon: Users },
+    { href: "/admin/candidates", label: "Candidates & Results", icon: Users },
     { href: "/admin/jobs", label: "Job Positions", icon: Briefcase },
-    { href: "/admin/exams", label: "Reasoning Exams", icon: ClipboardCheck },
-    { href: "/admin/assignments", label: "Assignments (20m)", icon: FileText },
+    { href: "/admin/exams", label: "MCQ Exam Bank", icon: ClipboardCheck },
   ];
 
   return (
     <div className="min-h-screen flex bg-[#F4F7FC]">
-      {/* Clean Light App Sidebar (Desktop) */}
       <aside className="hidden lg:flex lg:w-68 lg:flex-col bg-white border-r border-slate-200/80 shrink-0">
         <div className="p-5 border-b border-slate-100 space-y-3">
           <Link href="/admin" className="flex items-center justify-center">
@@ -112,9 +109,7 @@ export function AdminShell({
         </div>
       </aside>
 
-      {/* Main Workspace */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Mobile Top App Bar */}
         <header className="lg:hidden bg-white px-4 h-16 flex items-center justify-between border-b border-slate-200 sticky top-0 z-40">
           <div className="flex items-center gap-2.5">
             <Image

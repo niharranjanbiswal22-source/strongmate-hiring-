@@ -17,12 +17,9 @@ export async function GET() {
       totalApplications,
       applicationsToday,
       examsCompleted,
-      assignmentsSubmitted,
-      shortlistedCount,
       selectedCount,
       rejectedCount,
       positions,
-      statusGroups,
       recentApplications,
     ] = await Promise.all([
       prisma.candidate.count(),
@@ -31,8 +28,6 @@ export async function GET() {
         where: { submittedAt: { gte: startOfToday } },
       }),
       prisma.examAttempt.count({ where: { status: "SUBMITTED" } }),
-      prisma.assignmentSubmission.count(),
-      prisma.application.count({ where: { status: "Shortlisted" } }),
       prisma.application.count({ where: { status: "Selected" } }),
       prisma.application.count({ where: { status: "Rejected" } }),
       prisma.jobPosition.findMany({
@@ -41,27 +36,18 @@ export async function GET() {
           _count: { select: { applications: true } },
         },
       }),
-      prisma.application.groupBy({
-        by: ["status"],
-        _count: { status: true },
-      }),
       prisma.application.findMany({
-        take: 8,
+        take: 10,
         orderBy: { submittedAt: "desc" },
         include: {
           candidate: { select: { candidateCode: true, fullName: true } },
           position: { select: { title: true } },
-          examAttempt: { select: { status: true } },
-          assignmentSubmission: { select: { id: true } },
+          examAttempt: { select: { status: true, mcqScore: true } },
         },
       }),
     ]);
 
     const examsPending = Math.max(0, totalApplications - examsCompleted);
-    const assignmentsPending = Math.max(
-      0,
-      totalApplications - assignmentsSubmitted
-    );
 
     return NextResponse.json({
       admin,
@@ -71,9 +57,6 @@ export async function GET() {
         applicationsToday,
         examsCompleted,
         examsPending,
-        assignmentsSubmitted,
-        assignmentsPending,
-        shortlistedCount,
         selectedCount,
         rejectedCount,
       },
@@ -81,10 +64,6 @@ export async function GET() {
         id: p.id,
         title: p.title,
         count: p._count.applications,
-      })),
-      byStatus: statusGroups.map((g) => ({
-        status: g.status,
-        count: g._count.status,
       })),
       recentApplications,
     });

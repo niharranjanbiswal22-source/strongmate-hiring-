@@ -52,7 +52,6 @@ export async function GET(
 
     let attempt = application.examAttempt;
 
-    // Auto-submit if expired
     if (
       attempt &&
       attempt.status === "IN_PROGRESS" &&
@@ -72,6 +71,7 @@ export async function GET(
           id: application.id,
           applicationNumber: application.applicationNumber,
           positionTitle: application.position.title,
+          status: application.status,
           resultsPublished: application.resultsPublished,
         },
         exam: {
@@ -93,12 +93,11 @@ export async function GET(
 
     const answersMap: Record<
       string,
-      { selectedOption: number | null; textAnswer: string | null; markedForReview: boolean }
+      { selectedOption: number | null; markedForReview: boolean }
     > = {};
     for (const a of attempt.answers) {
       answersMap[a.questionId] = {
         selectedOption: a.selectedOption,
-        textAnswer: a.textAnswer,
         markedForReview: a.markedForReview,
       };
     }
@@ -115,15 +114,18 @@ export async function GET(
         expiresAt: attempt.expiresAt,
         submittedAt: attempt.submittedAt,
         mcqScore: showAnswers ? attempt.mcqScore : null,
-        shortScore: showAnswers ? attempt.shortScore : null,
-        practicalScore: showAnswers ? attempt.practicalScore : null,
-        totalScore: showAnswers ? attempt.totalScore : null,
       },
       application: {
         id: application.id,
         applicationNumber: application.applicationNumber,
         positionTitle: application.position.title,
+        status:
+          !application.resultsPublished &&
+          (application.status === "Selected" || application.status === "Rejected")
+            ? "Exam Completed"
+            : application.status,
         resultsPublished: application.resultsPublished,
+        percentage: showAnswers ? application.percentage : null,
       },
       exam: {
         id: examConfig.id,
@@ -134,9 +136,8 @@ export async function GET(
       },
       questions: orderedQuestions.map((q) => ({
         id: q.id,
-        part: q.part,
         questionText: q.questionText,
-        options: safeJsonParse<string[] | null>(q.optionsJson, null),
+        options: safeJsonParse<string[]>(q.optionsJson, []),
         marks: q.marks,
         correctOption: showAnswers ? q.correctOption : undefined,
       })),

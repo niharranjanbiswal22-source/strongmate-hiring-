@@ -2,7 +2,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
-import { CareerAssistantWidget } from "@/components/CareerAssistantWidget";
 import { COMPANY_INFO } from "@/lib/company-data";
 import {
   Building2,
@@ -236,7 +235,6 @@ export default function AboutPage() {
       </main>
 
       <Footer />
-      <CareerAssistantWidget />
     </div>
   );
 }

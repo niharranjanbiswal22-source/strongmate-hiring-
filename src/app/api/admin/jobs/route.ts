@@ -86,25 +86,11 @@ export async function POST(req: NextRequest) {
         sortOrder: count + 1,
         examConfig: {
           create: {
-            title: `${title} – Online Assessment`,
+            title: `${title} – Reasoning MCQ Exam (20 Marks)`,
             instructions:
-              "Complete all questions within the configured duration. Total: 20 marks.",
+              "Answer all 20 Reasoning Multiple Choice Questions within 30 minutes (Total: 20 Marks).",
             durationMinutes: 30,
             totalMarks: 20,
-          },
-        },
-        assignmentConfig: {
-          create: {
-            title: `${title} – Practical Assignment`,
-            instructions:
-              "Prepare and upload your practical assignment for this role.",
-            rubricJson: JSON.stringify([
-              { title: "Understanding", maxMarks: 5, description: "Role & domain clarity" },
-              { title: "Execution", maxMarks: 5, description: "Practical plan quality" },
-              { title: "Structure", maxMarks: 5, description: "Professional presentation" },
-              { title: "Completeness", maxMarks: 5, description: "Depth & actionable detail" },
-            ]),
-            deadline,
           },
         },
       },

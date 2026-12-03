@@ -12,7 +12,6 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const search = (searchParams.get("search") || "").trim().toLowerCase();
     const positionId = (searchParams.get("positionId") || "").trim();
-    const location = (searchParams.get("location") || "").trim().toLowerCase();
     const status = (searchParams.get("status") || "").trim();
 
     const candidates = await prisma.candidate.findMany({
@@ -29,21 +28,7 @@ export async function GET(req: NextRequest) {
                 id: true,
                 status: true,
                 mcqScore: true,
-                shortScore: true,
-                practicalScore: true,
-                totalScore: true,
                 submittedAt: true,
-                resetCount: true,
-              },
-            },
-            assignmentSubmission: {
-              select: {
-                id: true,
-                filePath: true,
-                fileName: true,
-                submittedAt: true,
-                allowResubmitAfterDeadline: true,
-                totalScore: true,
               },
             },
           },
@@ -62,16 +47,6 @@ export async function GET(req: NextRequest) {
           a.applicationNumber.toLowerCase().includes(search)
         );
 
-      const matchesLocation =
-        !location ||
-        cand.city.toLowerCase().includes(location) ||
-        cand.state.toLowerCase().includes(location) ||
-        cand.applications.some(
-          (a) =>
-            a.city.toLowerCase().includes(location) ||
-            a.state.toLowerCase().includes(location)
-        );
-
       const matchesPosition =
         !positionId ||
         cand.applications.some((a) => a.positionId === positionId);
@@ -79,9 +54,7 @@ export async function GET(req: NextRequest) {
       const matchesStatus =
         !status || cand.applications.some((a) => a.status === status);
 
-      return (
-        matchesSearch && matchesLocation && matchesPosition && matchesStatus
-      );
+      return matchesSearch && matchesPosition && matchesStatus;
     });
 
     return NextResponse.json({ candidates: filtered });

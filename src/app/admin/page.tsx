@@ -8,10 +8,7 @@ import { formatDateTime, getStatusBadgeStyle } from "@/lib/utils";
 import {
   Users,
   Briefcase,
-  CalendarCheck,
   ClipboardCheck,
-  FileText,
-  Award,
   UserCheck,
   UserX,
   Clock,
@@ -29,14 +26,10 @@ interface OverviewData {
     applicationsToday: number;
     examsCompleted: number;
     examsPending: number;
-    assignmentsSubmitted: number;
-    assignmentsPending: number;
-    shortlistedCount: number;
     selectedCount: number;
     rejectedCount: number;
   };
   byPosition: Array<{ id: string; title: string; count: number }>;
-  byStatus: Array<{ status: string; count: number }>;
   recentApplications: Array<{
     id: string;
     applicationNumber: string;
@@ -44,8 +37,7 @@ interface OverviewData {
     submittedAt: string;
     candidate: { candidateCode: string; fullName: string };
     position: { title: string };
-    examAttempt: { status: string } | null;
-    assignmentSubmission: { id: string } | null;
+    examAttempt: { status: string; mcqScore: number } | null;
   }>;
 }
 
@@ -88,28 +80,21 @@ export default function AdminOverviewPage() {
 
   const adminTools = [
     { label: "Candidates", href: "/admin/candidates", icon: Users, bg: "bg-[#E31828]" },
-    { label: "Exam Banks", href: "/admin/exams", icon: ClipboardCheck, bg: "bg-indigo-500" },
-    { label: "Assignments", href: "/admin/assignments", icon: FileText, bg: "bg-sky-500" },
+    { label: "MCQ Exams", href: "/admin/exams", icon: ClipboardCheck, bg: "bg-indigo-500" },
     { label: "Positions", href: "/admin/jobs", icon: Briefcase, bg: "bg-emerald-500" },
-    { label: "Shortlisted", href: "/admin/candidates", icon: Award, bg: "bg-amber-500" },
-    { label: "Selected", href: "/admin/candidates", icon: UserCheck, bg: "bg-violet-500" },
-    { label: "Today Apps", href: "/admin/candidates", icon: CalendarCheck, bg: "bg-rose-500" },
     { label: "Public Site", href: "/", icon: ExternalLink, bg: "bg-[#101827]" },
   ];
 
   const kpiList = [
-    { label: "Registered Candidates", value: s.totalCandidates, sub: "Total active accounts", icon: Users, bg: "bg-indigo-500" },
+    { label: "Registered Candidates", value: s.totalCandidates, sub: "Total accounts", icon: Users, bg: "bg-indigo-500" },
     { label: "Total Applications", value: s.totalApplications, sub: `${s.applicationsToday} submitted today`, icon: Briefcase, bg: "bg-[#E31828]" },
     { label: "Exams Completed", value: s.examsCompleted, sub: `${s.examsPending} pending attempts`, icon: ClipboardCheck, bg: "bg-emerald-500" },
-    { label: "Assignments Submitted", value: s.assignmentsSubmitted, sub: `${s.assignmentsPending} pending uploads`, icon: FileText, bg: "bg-sky-500" },
-    { label: "Shortlisted Candidates", value: s.shortlistedCount, sub: "Ready for HR interview", icon: Award, bg: "bg-amber-500" },
-    { label: "Selected / Rejected", value: `${s.selectedCount} / ${s.rejectedCount}`, sub: "Final HR decisions", icon: s.rejectedCount > 0 ? UserX : Clock, bg: "bg-[#101827]" },
+    { label: "Selected / Rejected", value: `${s.selectedCount} / ${s.rejectedCount}`, sub: "Approved final decisions", icon: s.rejectedCount > 0 ? UserX : UserCheck, bg: "bg-[#101827]" },
   ];
 
   return (
     <AdminShell adminName={data.admin.name}>
       <div className="space-y-6">
-        {/* Screen 4 Top Hub Card */}
         <div className="bg-white rounded-3xl border border-slate-200/80 p-5 sm:p-7 shadow-xs space-y-5">
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-3.5">
@@ -121,7 +106,7 @@ export default function AdminOverviewPage() {
                   {data.admin.name}
                 </p>
                 <h1 className="text-lg sm:text-2xl font-extrabold text-[#101827] tracking-tight">
-                  Recruitment Control. Complete Visibility.
+                  Recruitment &amp; 20-MCQ Approval Hub
                 </h1>
               </div>
             </div>
@@ -129,12 +114,10 @@ export default function AdminOverviewPage() {
               href="/admin/candidates"
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#F4F6FA] border border-slate-200 text-xs font-bold text-[#101827] shrink-0"
             >
-              <Users className="w-3.5 h-3.5 text-[#E31828]" />
               Apps ({s.totalApplications})
             </Link>
           </div>
 
-          {/* Pill Search */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -156,7 +139,6 @@ export default function AdminOverviewPage() {
             />
           </form>
 
-          {/* Signature Navy Hero Command Card */}
           <div className="rounded-3xl bg-gradient-to-br from-[#101827] via-[#172338] to-[#1e293b] text-white p-6 shadow-lg space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -182,10 +164,10 @@ export default function AdminOverviewPage() {
               </div>
               <div className="flex justify-between text-[11px] text-slate-300">
                 <span>
-                  {s.examsCompleted} Exams Completed &bull;{" "}
-                  {s.assignmentsSubmitted} Assignments Uploaded
+                  {s.examsCompleted} Exams Completed &bull; {s.examsPending}{" "}
+                  Pending
                 </span>
-                <span>{examCompletionPct}% Exam Completion</span>
+                <span>{examCompletionPct}% Completion</span>
               </div>
             </div>
 
@@ -194,61 +176,47 @@ export default function AdminOverviewPage() {
                 href="/admin/candidates"
                 className="py-2.5 px-3 rounded-xl bg-white/15 hover:bg-white/25 text-center text-xs font-bold transition-colors"
               >
-                Candidates
+                Approve Results
               </Link>
               <Link
                 href="/admin/exams"
                 className="py-2.5 px-3 rounded-xl bg-white/15 hover:bg-white/25 text-center text-xs font-bold transition-colors"
               >
-                Exam Banks
+                MCQ Bank
               </Link>
               <Link
                 href="/admin/jobs"
                 className="py-2.5 px-3 rounded-xl bg-[#E31828] hover:bg-[#c81422] text-center text-xs font-bold transition-colors"
               >
-                Edit Roles
+                Positions
               </Link>
             </div>
           </div>
 
-          {/* Screen 4 Squircle Admin Tools Grid */}
-          <div className="space-y-3 pt-1">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-extrabold text-[#101827]">
-                Admin Modules
-              </h2>
-              <Link
-                href="/admin/candidates"
-                className="text-xs font-bold text-[#E31828] hover:underline"
-              >
-                Open full candidate directory
-              </Link>
-            </div>
-            <div className="grid grid-cols-4 gap-3 sm:gap-4">
-              {adminTools.map((tool) => {
-                const Icon = tool.icon;
-                return (
-                  <Link
-                    key={tool.label}
-                    href={tool.href}
-                    className="flex flex-col items-center gap-2 p-3 rounded-2xl bg-[#F8FAFC] hover:bg-white border border-slate-200/70 hover:shadow-md transition-all text-center group"
+          <div className="grid grid-cols-4 gap-3 sm:gap-4 pt-1">
+            {adminTools.map((tool) => {
+              const Icon = tool.icon;
+              return (
+                <Link
+                  key={tool.label}
+                  href={tool.href}
+                  className="flex flex-col items-center gap-2 p-3 rounded-2xl bg-[#F8FAFC] hover:bg-white border border-slate-200/70 hover:shadow-md transition-all text-center group"
+                >
+                  <div
+                    className={`w-11 h-11 rounded-2xl ${tool.bg} text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform`}
                   >
-                    <div
-                      className={`w-11 h-11 rounded-2xl ${tool.bg} text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform`}
-                    >
-                      <Icon className="w-5 h-5" />
-                    </div>
-                    <span className="text-[11px] font-semibold text-[#101827] leading-tight">
-                      {tool.label}
-                    </span>
-                  </Link>
-                );
-              })}
-            </div>
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <span className="text-[11px] font-semibold text-[#101827] leading-tight">
+                    {tool.label}
+                  </span>
+                </Link>
+              );
+            })}
           </div>
         </div>
 
-        {/* Screen 1 Stacked KPI List Cards */}
+        {/* KPI List Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {kpiList.map((k) => {
             const Icon = k.icon;
@@ -264,9 +232,7 @@ export default function AdminOverviewPage() {
                     <Icon className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="text-sm font-bold text-[#101827]">
-                      {k.label}
-                    </p>
+                    <p className="text-sm font-bold text-[#101827]">{k.label}</p>
                     <p className="text-xs text-slate-500">{k.sub}</p>
                   </div>
                 </div>
@@ -319,14 +285,14 @@ export default function AdminOverviewPage() {
                 href="/admin/candidates"
                 className="text-xs font-bold text-[#E31828] hover:underline"
               >
-                See all
+                Manage All
               </Link>
             </div>
 
             {data.recentApplications.length === 0 ? (
               <div className="p-8 rounded-2xl bg-[#F8FAFC] border border-slate-200/70 text-center text-xs text-slate-500">
-                No applications submitted yet. Candidates will appear here as
-                soon as they apply.
+                <Clock className="w-5 h-5 mx-auto mb-1 text-slate-400" />
+                No applications submitted yet.
               </div>
             ) : (
               <div className="space-y-2.5">
@@ -349,7 +315,10 @@ export default function AdminOverviewPage() {
                         </p>
                         <p className="text-xs text-slate-500 truncate">
                           {app.position.title} &bull;{" "}
-                          {formatDateTime(app.submittedAt)}
+                          {app.examAttempt?.status === "SUBMITTED"
+                            ? `Score: ${app.examAttempt.mcqScore}/20`
+                            : "Exam Pending"}{" "}
+                          &bull; {formatDateTime(app.submittedAt)}
                         </p>
                       </div>
                     </div>

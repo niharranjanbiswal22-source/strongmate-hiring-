@@ -31,15 +31,6 @@ export async function GET() {
                 isActive: true,
               },
             },
-            assignmentConfig: {
-              select: {
-                id: true,
-                title: true,
-                maxMarks: true,
-                deadline: true,
-                isPublished: true,
-              },
-            },
           },
         },
         examAttempt: {
@@ -49,40 +40,29 @@ export async function GET() {
             startedAt: true,
             expiresAt: true,
             submittedAt: true,
-            resetCount: true,
-          },
-        },
-        assignmentSubmission: {
-          select: {
-            id: true,
-            fileName: true,
-            fileSize: true,
-            submittedAt: true,
-            updatedAt: true,
-            allowResubmitAfterDeadline: true,
           },
         },
       },
     });
 
-    // Only expose scores & remarks when resultsPublished === true
+    // Only expose score and final Selected/Rejected decision when Admin approves (resultsPublished === true)
     const sanitized = applications.map((app) => ({
       id: app.id,
       applicationNumber: app.applicationNumber,
       positionId: app.positionId,
       position: app.position,
-      status: app.status,
-      hrRemarks: app.hrRemarks,
+      status:
+        !app.resultsPublished &&
+        (app.status === "Selected" || app.status === "Rejected")
+          ? "Exam Completed"
+          : app.status,
+      hrRemarks: app.resultsPublished ? app.hrRemarks : null,
       submittedAt: app.submittedAt,
       resultsPublished: app.resultsPublished,
       resultsPublishedAt: app.resultsPublishedAt,
       examScore: app.resultsPublished ? app.examScore : null,
-      assignmentScore: app.resultsPublished ? app.assignmentScore : null,
-      totalScore: app.resultsPublished ? app.totalScore : null,
       percentage: app.resultsPublished ? app.percentage : null,
-      examinerRemarks: app.resultsPublished ? app.examinerRemarks : null,
       examAttempt: app.examAttempt,
-      assignmentSubmission: app.assignmentSubmission,
     }));
 
     return NextResponse.json({ candidate, applications: sanitized });
@@ -194,7 +174,7 @@ export async function POST(req: NextRequest) {
     if (duplicate) {
       return NextResponse.json(
         {
-          error: `You have already applied for ${position.title} (Application #${duplicate.applicationNumber}). Duplicate applications for the same position are not permitted.`,
+          error: `You have already applied for ${position.title} (Application #${duplicate.applicationNumber}).`,
         },
         { status: 409 }
       );

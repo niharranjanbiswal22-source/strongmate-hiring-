@@ -6,11 +6,7 @@ export async function finalizeExamAttempt(attemptId: string) {
     include: {
       examConfig: { include: { questions: true } },
       answers: true,
-      application: {
-        include: {
-          assignmentSubmission: true,
-        },
-      },
+      application: true,
     },
   });
   if (!attempt) return null;
@@ -18,26 +14,14 @@ export async function finalizeExamAttempt(attemptId: string) {
 
   let mcqScore = 0;
   for (const q of attempt.examConfig.questions) {
-    if (q.part === "PART_A_MCQ" && q.correctOption !== null) {
-      const ans = attempt.answers.find((a) => a.questionId === q.id);
-      if (ans && ans.selectedOption === q.correctOption) {
-        mcqScore += q.marks;
-        await prisma.examAnswer.update({
-          where: { id: ans.id },
-          data: { marksAwarded: q.marks },
-        });
-      } else if (ans) {
-        await prisma.examAnswer.update({
-          where: { id: ans.id },
-          data: { marksAwarded: 0 },
-        });
-      }
+    const ans = attempt.answers.find((a) => a.questionId === q.id);
+    if (ans && ans.selectedOption === q.correctOption) {
+      mcqScore += q.marks;
     }
   }
 
-  const hasSubjective = attempt.examConfig.questions.some(
-    (q) => q.part !== "PART_A_MCQ"
-  );
+  const totalPossible = attempt.examConfig.totalMarks || 20;
+  const percentage = Number(((mcqScore / totalPossible) * 100).toFixed(1));
 
   const updated = await prisma.examAttempt.update({
     where: { id: attempt.id },
@@ -45,34 +29,21 @@ export async function finalizeExamAttempt(attemptId: string) {
       status: "SUBMITTED",
       submittedAt: new Date(),
       mcqScore,
-      ...(hasSubjective ? {} : { shortScore: 0, practicalScore: 0, totalScore: mcqScore }),
     },
   });
 
-  const advanceBlocked = [
-    "Shortlisted",
-    "Interview Scheduled",
-    "Selected",
-    "Rejected",
-  ].includes(attempt.application.status);
+  const keepFinalStatus = ["Selected", "Rejected"].includes(
+    attempt.application.status
+  );
 
-  if (!advanceBlocked) {
-    const nextStatus = attempt.application.assignmentSubmission
-      ? "Exam Completed"
-      : "Assignment Pending";
-    await prisma.application.update({
-      where: { id: attempt.applicationId },
-      data: {
-        status: nextStatus,
-        ...(hasSubjective ? {} : { examScore: mcqScore }),
-      },
-    });
-  } else if (!hasSubjective) {
-    await prisma.application.update({
-      where: { id: attempt.applicationId },
-      data: { examScore: mcqScore },
-    });
-  }
+  await prisma.application.update({
+    where: { id: attempt.applicationId },
+    data: {
+      examScore: mcqScore,
+      percentage,
+      ...(keepFinalStatus ? {} : { status: "Exam Completed" }),
+    },
+  });
 
   return updated;
 }

@@ -6,7 +6,6 @@ import { useSearchParams } from "next/navigation";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import {
-  FileText,
   Upload,
   CheckCircle2,
   AlertCircle,
@@ -219,26 +218,19 @@ function ApplyFormContent() {
 
         <div className="pt-4 border-t border-slate-100 space-y-3">
           <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider">
-            Next Mandatory Selection Stages
+            Next Step: Complete Online Examination
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Link
               href={`/exam/${submittedApp.id}`}
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#E31828] hover:bg-[#c81422] text-white text-sm font-semibold transition-colors"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#E31828] hover:bg-[#c81422] text-white text-sm font-semibold transition-colors"
             >
               <ClipboardCheck className="w-4 h-4" />
-              Start Online Exam (20 Marks)
-            </Link>
-            <Link
-              href={`/assignment/${submittedApp.id}`}
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#101827] hover:bg-[#1e293b] text-white text-sm font-semibold transition-colors"
-            >
-              <FileText className="w-4 h-4" />
-              View Practical Assignment (20 Marks)
+              Start 20-Mark MCQ Exam Now
             </Link>
             <Link
               href="/dashboard"
-              className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl border border-slate-300 text-[#101827] text-sm font-semibold hover:bg-slate-50 transition-colors"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl border border-slate-300 text-[#101827] text-sm font-semibold hover:bg-slate-50 transition-colors"
             >
               Candidate Dashboard <ArrowRight className="w-4 h-4" />
             </Link>

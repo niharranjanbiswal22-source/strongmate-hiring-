@@ -14,13 +14,6 @@ export async function GET() {
             totalMarks: true,
           },
         },
-        assignmentConfig: {
-          select: {
-            maxMarks: true,
-            deadline: true,
-            isPublished: true,
-          },
-        },
       },
     });
 
@@ -33,6 +26,9 @@ export async function GET() {
     });
   } catch (error) {
     console.error("GET /api/jobs error:", error);
-    return NextResponse.json({ error: "Failed to load open positions." }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to load open positions." },
+      { status: 500 }
+    );
   }
 }
