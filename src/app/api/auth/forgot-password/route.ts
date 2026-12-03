@@ -45,8 +45,8 @@ export async function POST(req: NextRequest) {
       message:
         "A 6-digit password reset verification code has been generated for your account.",
       candidateCode: candidate.candidateCode,
+      fullName: candidate.fullName,
       email: candidate.email,
-      // Returned in-app so the portal functions reliably in standalone local/dev environments without an external mail server
       verificationCode: resetToken,
       expiresAt: expiry.toISOString(),
     });
