@@ -154,8 +154,14 @@ export async function POST(req: NextRequest) {
     return res;
   } catch (error) {
     console.error("Candidate register error:", error);
+    if (!process.env.DATABASE_URL) {
+      return NextResponse.json(
+        { error: "Server database is not configured (DATABASE_URL missing)." },
+        { status: 500 }
+      );
+    }
     return NextResponse.json(
-      { error: "Unable to complete registration. Please try again." },
+      { error: "Unable to complete registration. Please check database connection and try again." },
       { status: 500 }
     );
   }

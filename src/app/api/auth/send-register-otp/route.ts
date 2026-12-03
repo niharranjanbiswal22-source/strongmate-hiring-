@@ -89,8 +89,30 @@ export async function POST(req: NextRequest) {
     });
   } catch (error) {
     console.error("Send register OTP error:", error);
+    const errMsg = error instanceof Error ? error.message : String(error);
+    if (!process.env.DATABASE_URL) {
+      return NextResponse.json(
+        {
+          error:
+            "Server database is not configured (DATABASE_URL missing in environment variables).",
+        },
+        { status: 500 }
+      );
+    }
+    if (errMsg.includes("does not exist") || errMsg.includes("P2021")) {
+      return NextResponse.json(
+        {
+          error:
+            "Database tables are not initialized yet. Please redeploy on Vercel after setting DATABASE_URL.",
+        },
+        { status: 500 }
+      );
+    }
     return NextResponse.json(
-      { error: "Unable to generate email verification OTP." },
+      {
+        error:
+          "Database connection error while generating OTP. Please verify DATABASE_URL and redeploy.",
+      },
       { status: 500 }
     );
   }
