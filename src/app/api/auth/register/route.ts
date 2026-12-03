@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import bcrypt from "bcryptjs";
-import { prisma } from "@/lib/prisma";
+import { prisma, resolveDatabaseUrl } from "@/lib/prisma";
 import {
   CANDIDATE_COOKIE,
   signCandidateToken,
@@ -154,9 +154,12 @@ export async function POST(req: NextRequest) {
     return res;
   } catch (error) {
     console.error("Candidate register error:", error);
-    if (!process.env.DATABASE_URL) {
+    if (!resolveDatabaseUrl()) {
       return NextResponse.json(
-        { error: "Server database is not configured (DATABASE_URL missing)." },
+        {
+          error:
+            "Server database is not configured (DATABASE_URL missing in Vercel Environment Variables).",
+        },
         { status: 500 }
       );
     }

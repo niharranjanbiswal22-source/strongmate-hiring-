@@ -1,11 +1,19 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { prisma, resolveDatabaseUrl } from "@/lib/prisma";
 import { ensureDatabaseSeeded } from "@/lib/auto-seed";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const hasDbUrl = Boolean(process.env.DATABASE_URL);
+  const dbUrl = resolveDatabaseUrl();
+  const hasDbUrl = Boolean(dbUrl);
+  const detectedDbKeys = Object.keys(process.env).filter(
+    (k) =>
+      k.includes("DATABASE") ||
+      k.includes("POSTGRES") ||
+      k.includes("NEON") ||
+      k.includes("STORAGE")
+  );
   const emailJsConfigured = Boolean(
     process.env.NEXT_PUBLIC_EMAILJS_SERVICE_ID &&
       process.env.NEXT_PUBLIC_EMAILJS_TEMPLATE_ID &&
@@ -17,8 +25,10 @@ export async function GET() {
       {
         ok: false,
         hasDbUrl: false,
+        detectedDbKeys,
         emailJsConfigured,
-        error: "DATABASE_URL environment variable is missing.",
+        error:
+          "No PostgreSQL URL found in Vercel Environment Variables. Add DATABASE_URL in Vercel -> Settings -> Environment Variables (Production) and Redeploy.",
       },
       { status: 500 }
     );
@@ -36,6 +46,7 @@ export async function GET() {
     return NextResponse.json({
       ok: true,
       hasDbUrl: true,
+      detectedDbKeys,
       dbConnected: true,
       emailJsConfigured,
       counts: { jobs, admins, candidates },
@@ -46,6 +57,7 @@ export async function GET() {
       {
         ok: false,
         hasDbUrl: true,
+        detectedDbKeys,
         dbConnected: false,
         emailJsConfigured,
         error: message,

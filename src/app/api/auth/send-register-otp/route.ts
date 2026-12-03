@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
-import { prisma } from "@/lib/prisma";
+import { prisma, resolveDatabaseUrl } from "@/lib/prisma";
 import { signRegisterOtpToken } from "@/lib/auth";
 
 export async function POST(req: NextRequest) {
@@ -90,11 +90,11 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     console.error("Send register OTP error:", error);
     const errMsg = error instanceof Error ? error.message : String(error);
-    if (!process.env.DATABASE_URL) {
+    if (!resolveDatabaseUrl()) {
       return NextResponse.json(
         {
           error:
-            "Server database is not configured (DATABASE_URL missing in environment variables).",
+            "Server database is not configured (DATABASE_URL missing in Vercel Environment Variables -> Production).",
         },
         { status: 500 }
       );
