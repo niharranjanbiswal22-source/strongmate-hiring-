@@ -106,10 +106,14 @@ function RegisterForm() {
 
       setOtpToken(data.otpToken);
 
-      if (isEmailJsConfigured) {
+      const serviceId = data.emailJs?.serviceId || EMAILJS_SERVICE_ID;
+      const templateId = data.emailJs?.templateId || EMAILJS_TEMPLATE_ID;
+      const publicKey = data.emailJs?.publicKey || EMAILJS_PUBLIC_KEY;
+
+      if (serviceId && templateId && publicKey) {
         await emailjs.send(
-          EMAILJS_SERVICE_ID,
-          EMAILJS_TEMPLATE_ID,
+          serviceId,
+          templateId,
           {
             to_name: form.fullName,
             name: form.fullName,
@@ -120,7 +124,7 @@ function RegisterForm() {
             passcode: data.otp,
             company_name: "Strongmate Chemicals Pvt. Ltd.",
           },
-          { publicKey: EMAILJS_PUBLIC_KEY }
+          { publicKey }
         );
         setEmailSentMsg(
           `A 6-digit verification OTP has been sent to ${form.email} via EmailJS.`

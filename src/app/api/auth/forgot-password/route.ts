@@ -49,6 +49,11 @@ export async function POST(req: NextRequest) {
       email: candidate.email,
       verificationCode: resetToken,
       expiresAt: expiry.toISOString(),
+      emailJs: {
+        serviceId: process.env.NEXT_PUBLIC_EMAILJS_SERVICE_ID || "",
+        templateId: process.env.NEXT_PUBLIC_EMAILJS_TEMPLATE_ID || "",
+        publicKey: process.env.NEXT_PUBLIC_EMAILJS_PUBLIC_KEY || "",
+      },
     });
   } catch (error) {
     console.error("Forgot password error:", error);

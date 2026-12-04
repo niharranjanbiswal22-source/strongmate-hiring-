@@ -66,10 +66,14 @@ export default function ForgotPasswordPage() {
 
       setTargetEmail(data.email);
 
-      if (isEmailJsConfigured) {
+      const serviceId = data.emailJs?.serviceId || EMAILJS_SERVICE_ID;
+      const templateId = data.emailJs?.templateId || EMAILJS_TEMPLATE_ID;
+      const publicKey = data.emailJs?.publicKey || EMAILJS_PUBLIC_KEY;
+
+      if (serviceId && templateId && publicKey) {
         await emailjs.send(
-          EMAILJS_SERVICE_ID,
-          EMAILJS_TEMPLATE_ID,
+          serviceId,
+          templateId,
           {
             to_name: data.fullName || "Candidate",
             name: data.fullName || "Candidate",
@@ -80,7 +84,7 @@ export default function ForgotPasswordPage() {
             passcode: data.verificationCode,
             company_name: "Strongmate Chemicals Pvt. Ltd.",
           },
-          { publicKey: EMAILJS_PUBLIC_KEY }
+          { publicKey }
         );
         setEmailStatusMsg(
           `Verification code has been sent to ${data.email}. Please check your inbox (and spam folder).`
